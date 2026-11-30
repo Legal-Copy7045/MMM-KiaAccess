@@ -720,6 +720,9 @@ Module.register("MMM-KiaAccess", {
       vehicles: c.vehicles && c.vehicles.length ? c.vehicles : undefined,
       source: c.source,
       homeassistant: c.homeassistant,
+      // the webhook's own settings travel with the fetch, so node_helper can
+      // trust them from the module's own config (KIA_WEBHOOK only carries events)
+      webhook: (c.notifications && c.notifications.webhook) || undefined,
       refresh: c.refresh,
       // node_helper needs this for core/analytics.js's mi vs. km formatting
       // (everything else it displays server-side-free is already unit-agnostic)

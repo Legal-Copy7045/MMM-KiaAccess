@@ -165,7 +165,7 @@ def select_own_vehicle(vehicles: list[dict], vin: str, errors: dict | None = Non
                 return v
         if not vehicles:
             raise kia_client.ClientError(
-                f"no vehicle on the account matches the configured VIN {vin!r} -- "
+                f"no vehicle on the account matches the configured VIN {kia_client.mask_vin(vin)!r} -- "
                 "the account API returned 0 vehicles this poll (a transient gap, "
                 "or the account temporarily has no cloud-connected vehicle)"
             )
@@ -179,8 +179,8 @@ def select_own_vehicle(vehicles: list[dict], vin: str, errors: dict | None = Non
             for v in vehicles
         })
         raise kia_client.ClientError(
-            f"no vehicle on the account matches the configured VIN {vin!r} -- "
-            f"the account currently has: {', '.join(seen)}. If the car's real VIN "
+            f"no vehicle on the account matches the configured VIN {kia_client.mask_vin(vin)!r} -- "
+            f"the account currently has: {', '.join(kia_client.mask_vin(v) for v in seen)}. If the car's real VIN "
             "isn't in that list, remove and re-add the integration to pick it up "
             "fresh; if it IS in that list, the config's stored VIN doesn't match "
             "it (re-run Configure and re-select the vehicle)."

@@ -98,7 +98,7 @@ function safePythonBin(configured) {
  * (not a VIN, and needed in config.js) is shown as is. */
 function maskVin(vin) {
   const v = String(vin || "").trim();
-  return /^[A-HJ-NPR-Z0-9]{17}$/i.test(v) ? "…" + v.slice(-4) : v;
+  return /^[A-Z0-9]{17}$/i.test(v) ? "…" + v.slice(-4) : v;
 }
 
 /** Scheme and host of a URL, for logs -- a webhook URL often carries its secret in the path or query. */
@@ -183,6 +183,7 @@ module.exports = NodeHelper.create({
     // destination or Home Assistant URL either (pythonBin is also limited to
     // Python interpreters, see safePythonBin(), and pinned per process).
     this.trustedHa = {};
+    this.trustedSource = {};
     this.verifiedAccounts = new Set();
     // An instance field (defaulting to the real module-level CACHE_DIR)
     // rather than reading the module constant directly everywhere below --
@@ -251,12 +252,17 @@ module.exports = NodeHelper.create({
     // trustedPythonBin, using the account identity MMM-KiaAccess.js now
     // includes on every KIA_WEBHOOK notification.
     const acctKey = this.acctKeyFor(msg || {});
-    if (!this.verifiedAccounts.has(acctKey)) {
-      Log.warn("[MMM-KiaAccess] ignoring a webhook for an account with no successful fetch yet");
+    // The destination comes only from the webhook settings this account's
+    // own KIA_FETCH carried, pinned once that fetch succeeded (_markVerified):
+    // url/method/headers on KIA_WEBHOOK itself are ignored, so a spoofed one
+    // can't point it anywhere, even for a real account it learned from KIA_DATA.
+    const trusted = this.verifiedAccounts.has(acctKey) && this.trustedWebhook[acctKey];
+    if (!trusted || !trusted.url) {
+      Log.warn("[MMM-KiaAccess] ignoring a webhook with no verified settings for its account");
       return;
     }
-    const requested = { url: hook.url, method: hook.method, headers: hook.headers };
-    Object.assign(hook, this._pinAccountValue(this.trustedWebhook, acctKey, requested, "webhook"));
+    Object.assign(hook, { url: trusted.url, method: trusted.method, headers: trusted.headers,
+      events: trusted.events, levels: trusted.levels });
 
     const opts = {
       method: hook.method || "POST",
@@ -282,6 +288,21 @@ module.exports = NodeHelper.create({
           }, 3000);
         });
     });
+  },
+
+  // The account's own module has proved itself: a fetch it sent succeeded
+  // (Kia accepted its password, or Home Assistant its token). Its webhook
+  // settings, from the same KIA_FETCH, are pinned now. (Not from cached data
+  // alone: a spoofed fetch naming a real vehicle could then set the webhook
+  // before the real module's first fetch after a restart.)
+  _markVerified(config) {
+    const acctKey = this.acctKeyFor(config);
+    this.verifiedAccounts.add(acctKey);
+    const hook = config && config.webhook;
+    if (hook && hook.url && !Object.prototype.hasOwnProperty.call(this.trustedWebhook, acctKey)) {
+      this.trustedWebhook[acctKey] = { url: hook.url, method: hook.method, headers: hook.headers,
+        events: hook.events, levels: hook.levels };
+    }
   },
 
   identifierFor(config) {
@@ -541,7 +562,15 @@ module.exports = NodeHelper.create({
 
     // ---- alternative source: pull from a Home Assistant instance ----
     // (local read — not subject to the Kia request/hour cap)
-    if (String(config.source || "kia").toLowerCase() === "homeassistant") {
+    // one data source per process (the first KIA_FETCH's): a spoofed
+    // notification can't switch a Kia-source mirror to a Home Assistant
+    // source of its own choosing, or the other way round
+    const source = String(config.source || "kia").toLowerCase() === "homeassistant" ? "homeassistant" : "kia";
+    if (this._pinAccountValue(this.trustedSource, "*", source, "source") !== source) {
+      return this.fail(id, config, "this mirror uses a different data source; restart MagicMirror after changing config.js");
+    }
+
+    if (source === "homeassistant") {
       // pinned once per process (see start()): the first Home Assistant
       // url/token wins; a later notification can't point the helper at
       // another address (that would make it a port scanner for the network)
@@ -549,7 +578,12 @@ module.exports = NodeHelper.create({
       // entity and mode, e.g. two cars from the same Home Assistant)
       const haReq = config.homeassistant || {};
       const haPin = this._pinAccountValue(this.trustedHa, "*", { url: haReq.url, token: haReq.token }, "homeassistant");
-      const haCfg = Object.assign({}, haReq, haPin);
+      if (haPin.url !== haReq.url || haPin.token !== haReq.token) {
+        // refused, not filled in: substituting the pinned token would let a
+        // spoofed request read any entity with it
+        return this.fail(id, config, "Home Assistant source: address or token differs from this mirror's own");
+      }
+      const haCfg = haReq;
       const mode = String(haCfg.mode || "push").toLowerCase();
 
       // push: a persistent WebSocket pushes changes as they happen. Each periodic
@@ -884,7 +918,7 @@ module.exports = NodeHelper.create({
   /** common success path: record history, cache, emit, publish. */
   onPayload(id, config, payload) {
     const s = this.st(id);
-    this.verifiedAccounts.add(this.acctKeyFor(config));
+    this._markVerified(config);
     const vehicle = payload.vehicle || {};
     payload._meta = Object.assign({ fetchedAt: new Date().toISOString(), failStreak: 0 }, payload._meta || {});
     if (payload._meta.warning) Log.warn("[MMM-KiaAccess] " + payload._meta.warning);

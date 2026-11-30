@@ -3610,7 +3610,7 @@ g.KiaAccessCommands={
       "</div>" +
       "<div class='ka-clim-go'>" +
       "<button type='button' class='primary' data-clim-go='start'>Start climate</button>" +
-      "<button type='button' data-clim-go='stop'>Stop</button>" +
+      "<button type='button' data-clim-go='stop'>Stop climate</button>" +
       "</div>" +
       "<div class='ka-clim-note' data-clim-note></div>" +
       "</div></div>";
