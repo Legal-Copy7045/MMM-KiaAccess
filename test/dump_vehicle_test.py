@@ -834,7 +834,11 @@ for _region in ("EU", "USA", "CA"):
     _nv = _RealVehicle(id="R1")
     _nv.ev_driving_range = (None, None)
     _nv.total_driving_range = (None, None)
+    # library 5.4.3 applies the same to the EU odometer and fuel range
+    _nv.odometer = (None, None)
+    _nv.fuel_driving_range = (None, None)
     _nd = kia_client.dump_vehicle(_nv, _region)
     assert _nd["ev_driving_range"] is None and _nd["total_driving_range"] is None, (_region, _nd)
+    assert _nd["odometer"] is None and _nd["fuel_driving_range"] is None, (_region, _nd)
 
 print("dump_vehicle tests passed")
