@@ -46,16 +46,16 @@
     ".ka-vehicle-select{font:inherit;font-size:1.1em;font-weight:500;color:inherit;" +
     "background:transparent;border:0;border-radius:4px;padding:2px 4px;margin:-2px -4px;" +
     "max-width:100%;cursor:pointer}" +
-    ".ka-vehicle-select:hover,.ka-vehicle-select:focus{background:var(--secondary-background-color)}" +
-    ".ka-sub{color:var(--secondary-text-color);font-size:.85em}" +
+    ".ka-vehicle-select:hover,.ka-vehicle-select:focus{background:var(--secondary-background-color,#e5e5e5)}" +
+    ".ka-sub{color:var(--secondary-text-color,#727272);font-size:.85em}" +
     ".ka-refresh{flex:none;background:none;border:0;cursor:pointer;padding:4px;" +
-    "border-radius:50%;color:var(--secondary-text-color);display:flex}" +
-    ".ka-refresh:hover{background:var(--secondary-background-color);color:var(--primary-text-color)}" +
+    "border-radius:50%;color:var(--secondary-text-color,#727272);display:flex}" +
+    ".ka-refresh:hover{background:var(--secondary-background-color,#e5e5e5);color:var(--primary-text-color,#212121)}" +
     ".ka-refresh ha-icon{--mdc-icon-size:20px;width:20px;height:20px}" +
     ".ka-refresh.spinning ha-icon{animation:ka-spin 1s linear infinite}" +
     "@keyframes ka-spin{to{transform:rotate(360deg)}}" +
     ".ka-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}" +
-    ".ka-chip{font-size:.75em;padding:2px 8px;border-radius:10px;background:var(--secondary-background-color);color:var(--secondary-text-color)}" +
+    ".ka-chip{font-size:.75em;padding:2px 8px;border-radius:10px;background:var(--secondary-background-color,#e5e5e5);color:var(--secondary-text-color,#727272)}" +
     // status bar for active warnings/criticals -- same idea as the MM
     // module's persistent banner (every active issue, colour by severity)
     ".ka-alertbar{display:flex;align-items:baseline;gap:6px;margin-top:6px;" +
@@ -66,56 +66,69 @@
     ".ka-alertbar.is-warning .ka-alert-icon{color:var(--warning-color,#ffb300)}" +
     ".ka-alert-crit{color:var(--error-color,#e53935)}" +
     ".ka-alert-warn{color:var(--warning-color,#ffb300)}" +
-    ".ka-alert-sep{color:var(--secondary-text-color);font-weight:400}" +
+    ".ka-alert-sep{color:var(--secondary-text-color,#727272);font-weight:400}" +
     "@keyframes ka-alertflash{0%,100%{opacity:1}50%{opacity:.25}}" +
     "@media (prefers-reduced-motion:reduce){.ka-alert-icon{animation:none}}" +
     ".ka-actions{margin-top:14px}" +
     ".ka-group{margin-top:9px}" +
     ".ka-group-label{font-size:.68em;text-transform:uppercase;letter-spacing:.08em;" +
-    "color:var(--secondary-text-color);margin-bottom:5px}" +
+    "color:var(--secondary-text-color,#727272);margin-bottom:5px}" +
     ".ka-btns{display:flex;flex-wrap:wrap;gap:6px}" +
     ".ka-btns button{display:inline-flex;align-items:center;gap:5px;" +
-    "background:var(--card-background-color);color:var(--primary-text-color);" +
-    "border:1px solid var(--divider-color);border-radius:16px;padding:5px 12px;" +
+    "background:var(--card-background-color,#fff);color:var(--primary-text-color,#212121);" +
+    "border:1px solid var(--divider-color,rgba(0,0,0,.12));border-radius:16px;padding:5px 12px;" +
     "font-size:.85em;font-family:inherit;cursor:pointer}" +
-    ".ka-btns button:hover{background:var(--secondary-background-color)}" +
+    ".ka-btns button:hover{background:var(--secondary-background-color,#e5e5e5)}" +
     ".ka-btns ha-icon{--mdc-icon-size:16px;width:16px;height:16px}" +
     ".ka-clim{display:flex;flex-direction:column;gap:7px;margin-top:2px}" +
     ".ka-clim-row{display:flex;align-items:center;justify-content:space-between;gap:10px}" +
-    ".ka-clim-row>span{font-size:.85em;color:var(--primary-text-color)}" +
-    ".ka-step{display:inline-flex;align-items:center;border:1px solid var(--divider-color);" +
+    ".ka-clim-row>span{font-size:.85em;color:var(--primary-text-color,#212121)}" +
+    ".ka-step{display:inline-flex;align-items:center;border:1px solid var(--divider-color,rgba(0,0,0,.12));" +
     "border-radius:16px;overflow:hidden}" +
-    ".ka-step button{border:0;background:var(--card-background-color);color:var(--primary-text-color);" +
+    ".ka-step button{border:0;background:var(--card-background-color,#fff);color:var(--primary-text-color,#212121);" +
     "font:inherit;font-size:1.05em;line-height:1;width:30px;height:28px;cursor:pointer}" +
-    ".ka-step button:hover{background:var(--secondary-background-color)}" +
+    ".ka-step button:hover{background:var(--secondary-background-color,#e5e5e5)}" +
     ".ka-step button:disabled{opacity:.35;cursor:default}" +
     ".ka-step .ka-step-val{min-width:52px;text-align:center;font-size:.9em;" +
-    "color:var(--primary-text-color);font-variant-numeric:tabular-nums}" +
+    "color:var(--primary-text-color,#212121);font-variant-numeric:tabular-nums}" +
     ".ka-toggles{display:flex;flex-wrap:wrap;gap:6px}" +
     ".ka-toggles label{display:inline-flex;align-items:center;gap:5px;font-size:.8em;" +
-    "color:var(--primary-text-color);" +
-    "border:1px solid var(--divider-color);border-radius:14px;padding:3px 10px;cursor:pointer}" +
-    ".ka-toggles input{accent-color:var(--primary-color)}" +
+    "color:var(--primary-text-color,#212121);" +
+    "border:1px solid var(--divider-color,rgba(0,0,0,.12));border-radius:14px;padding:3px 10px;cursor:pointer}" +
+    ".ka-toggles input{accent-color:var(--primary-color,#03a9f4)}" +
     ".ka-clim-go{display:flex;gap:6px;margin-top:2px}" +
-    ".ka-clim-go button{flex:1;border-radius:16px;border:1px solid var(--divider-color);" +
+    ".ka-clim-go button{flex:1;border-radius:16px;border:1px solid var(--divider-color,rgba(0,0,0,.12));" +
     "font:inherit;font-size:.85em;padding:6px 10px;cursor:pointer;" +
-    "background:var(--card-background-color);color:var(--primary-text-color)}" +
-    ".ka-clim-go button.primary{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:transparent}" +
-    ".ka-clim-note{font-size:.78em;color:var(--secondary-text-color);min-height:1em}" +
+    "background:var(--card-background-color,#fff);color:var(--primary-text-color,#212121)}" +
+    ".ka-clim-go button.primary{background:var(--primary-color,#03a9f4);color:var(--text-primary-color,#fff);border-color:transparent}" +
+    ".ka-clim-note{font-size:.78em;color:var(--secondary-text-color,#727272);min-height:1em}" +
     ".ka-rangemap{margin-top:14px}" +
     ".ka-rangemap-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}" +
     ".ka-rangemap-h .t{font-size:.9em}" +
-    ".ka-rmseg{display:inline-flex;border:1px solid var(--divider-color);border-radius:14px;overflow:hidden}" +
-    ".ka-rmseg button{border:0;background:var(--card-background-color);color:var(--secondary-text-color);" +
+    ".ka-rmseg{display:inline-flex;border:1px solid var(--divider-color,rgba(0,0,0,.12));border-radius:14px;overflow:hidden}" +
+    ".ka-rmseg button{border:0;background:var(--card-background-color,#fff);color:var(--secondary-text-color,#727272);" +
     "font:inherit;font-size:.78em;padding:4px 10px;cursor:pointer}" +
-    ".ka-rmseg button[aria-pressed=true]{background:var(--primary-color);color:var(--text-primary-color,#fff)}" +
-    ".ka-rangemap img{display:block;width:100%;border-radius:10px;background:var(--secondary-background-color)}" +
-    ".ka-rangemap .cap{font-size:.8em;color:var(--secondary-text-color);margin-top:5px}" +
-    ".ka-rangemap .cap b.no{color:var(--error-color)} .ka-rangemap .cap b.ok{color:var(--primary-color)}" +
+    ".ka-rmseg button[aria-pressed=true]{background:var(--primary-color,#03a9f4);color:var(--text-primary-color,#fff)}" +
+    ".ka-rangemap img{display:block;width:100%;border-radius:10px;background:var(--secondary-background-color,#e5e5e5)}" +
+    ".ka-rangemap .cap{font-size:.8em;color:var(--secondary-text-color,#727272);margin-top:5px}" +
+    ".ka-rangemap .cap b.no{color:var(--error-color,#db4437)} .ka-rangemap .cap b.ok{color:var(--primary-color,#03a9f4)}" +
     ".ka-table{width:100%;border-collapse:collapse;margin-top:14px;font-size:.9em}" +
-    ".ka-table td{padding:2px 0;border-bottom:1px solid var(--divider-color)}" +
-    ".ka-table td:last-child{text-align:right;color:var(--secondary-text-color)}" +
-    ".ka-warn{color:var(--error-color);margin-top:8px;font-size:.9em}";
+    ".ka-table td{padding:2px 0;border-bottom:1px solid var(--divider-color,rgba(0,0,0,.12))}" +
+    ".ka-table td:last-child{text-align:right;color:var(--secondary-text-color,#727272)}" +
+    ".ka-warn{color:var(--error-color,#db4437);margin-top:8px;font-size:.9em}" +
+    // the car's data is unknown or over a day old (see _freshness())
+    ".ka-stale{margin-top:10px;padding:8px 10px;border-radius:8px;font-size:.85em;" +
+    "background:var(--secondary-background-color,#e5e5e5);color:var(--primary-text-color,#212121)}" +
+    // phones: every control at least 44x44 px (Apple/Google touch-target size)
+    "@media (max-width:600px){" +
+    ".ka-btns{gap:8px}" +
+    ".ka-btns button,.ka-clim-go button{min-height:44px;padding:10px 16px}" +
+    ".ka-step button{width:44px;height:44px}" +
+    ".ka-toggles label{min-height:44px;box-sizing:border-box;padding:6px 12px}" +
+    ".ka-rmseg button{min-height:44px;padding:8px 14px}" +
+    ".ka-refresh{min-width:44px;min-height:44px;justify-content:center;align-items:center}" +
+    ".ka-vehicle-select{min-height:44px}" +
+    "}";
 
   function esc(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
@@ -216,10 +229,29 @@
     catch (e) { /* ignore */ }
   }
 
-  function buttonHtml(c) {
+  function buttonHtml(c, askFirst) {
     var ic = c.icon ? "<ha-icon icon='" + esc(c.icon) + "'></ha-icon>" : "";
     return "<button type='button' data-cmd='" + esc(c.key) + "'" +
-      (c.confirm ? " data-confirm='1'" : "") + ">" + ic + esc(c.name) + "</button>";
+      (c.confirm || askFirst ? " data-confirm='1'" : "") + ">" + ic + esc(c.name) + "</button>";
+  }
+
+  // One button per opposing pair when the car's current state is known and
+  // fresh: a locked car shows Unlock, an unlocked one Lock (likewise the
+  // charge port and charging). With unknown or old data both stay, since the
+  // car may no longer be in the state shown.
+  function pairHidden(key, st, flat, stale) {
+    if (stale || !st) return false;
+    var port = flat ? flat["vehicle.ev_charge_port_door_is_open"] : undefined;
+    var portOpen = port === true || port === "true" ? true : port === false || port === "false" ? false : null;
+    switch (key) {
+      case "lock": return st.locked === true;
+      case "unlock": return st.locked === false;
+      case "start_charge": return st.charging === true;
+      case "stop_charge": return st.charging === false;
+      case "open_charge_port": return portOpen === true;
+      case "close_charge_port": return portOpen === false;
+      default: return false;
+    }
   }
 
   // button groups only (no wrapper) — the climate panel is rendered alongside.
@@ -241,7 +273,11 @@
   // `flat` (the vehicle's flattened attributes) hides a command whose
   // `capability` flag the car explicitly reports false (valet mode, window
   // control); unknown keeps the region rule.
-  function actionsGroupsHtml(canPlugIn, region, flat) {
+  // `opts`: {state, stale, climate} -- the vehicle state for the pairs, whether
+  // the data is unknown or old (every command then asks first), and the
+  // climate panel's HTML, placed in the Climate group's position (Doors first).
+  function actionsGroupsHtml(canPlugIn, region, flat, opts) {
+    opts = opts || {};
     var reg = String(region || "").toUpperCase();
     var visible = BUTTON_COMMANDS.filter(function (c) {
       if (canPlugIn === false && c.category === "charge") return false;
@@ -250,21 +286,23 @@
         var cap = flat["vehicle." + c.capability];
         if (cap === false || cap === "false" || cap === 0) return false;
       }
-      return true;
+      return !pairHidden(c.key, opts.state, flat, opts.stale);
     });
+    var btn = function (c) { return buttonHtml(c, opts.stale); };
     var seen = {};
     var html = CAT_ORDER.map(function (cat) {
       var items = visible.filter(function (c) { return (c.category || "other") === cat; });
       items.forEach(function (c) { seen[c.key] = 1; });
-      if (!items.length) return "";
-      return "<div class='ka-group'><div class='ka-group-label'>" +
-        esc(CAT_LABEL[cat] || cat) + "</div><div class='ka-btns'>" +
-        items.map(buttonHtml).join("") + "</div></div>";
+      var panel = cat === "climate" && opts.climate ? opts.climate : "";
+      if (!items.length) return panel;
+      return panel + "<div class='ka-group'>" + (panel ? "" : "<div class='ka-group-label'>" +
+        esc(CAT_LABEL[cat] || cat) + "</div>") + "<div class='ka-btns'>" +
+        items.map(btn).join("") + "</div></div>";
     }).join("");
     var rest = visible.filter(function (c) { return !seen[c.key]; });
     if (rest.length) {
       html += "<div class='ka-group'><div class='ka-btns'>" +
-        rest.map(buttonHtml).join("") + "</div></div>";
+        rest.map(btn).join("") + "</div></div>";
     }
     return html;
   }
@@ -593,6 +631,28 @@
     // -- either one can hide a row, neither one can force a row that's
     // genuinely absent from the vehicle's own data (that's handled by the
     // caller's own `raw === undefined` check before this is ever asked).
+    // Whether the card can trust the state it shows. `unsure` (no report from
+    // the car yet, nothing known about it, or its last report over a day old)
+    // makes every command ask before sending, and keeps both buttons of each
+    // pair; `text` is the banner. 24 h, not the integration's own "stale
+    // after": with "Poll the car directly" off a parked car's report is
+    // routinely a few hours old, and that isn't worth a warning.
+    static _freshness(reportedAt, st, now) {
+      var t = Date.parse(reportedAt);
+      var known = st && (st.locked != null || st.batteryPct != null || st.charging != null);
+      if (isNaN(t) || !known) {
+        return { unsure: true, text: "No data from the car yet, so its state is unknown. " +
+          "Commands still go to the car and ask first." };
+      }
+      var hours = (now - t) / 3600e3;
+      if (hours > 24) {
+        var age = hours < 48 ? Math.round(hours) + " hours" : Math.round(hours / 24) + " days";
+        return { unsure: true, text: "The car last reported " + age + " ago, so what's shown may be " +
+          "out of date. Commands still go to the car and ask first." };
+      }
+      return { unsure: false, text: "" };
+    }
+
     static _rowVisible(key, rowFilter, engineType) {
       if (rowFilter && rowFilter.indexOf(key) === -1) return false;
       if (KiaAccessCard._hidePowertrainRow(key, engineType)) return false;
@@ -723,8 +783,8 @@
         "<div class='ka-rangemap-h'><span class='t'>Reach <b>" + kmToDisp(dist, metric) + "</b>" +
         (mode === "round" ? " there &amp; back" : "") + "</span>" +
         "<span class='ka-rmseg'>" +
-        "<button type='button' data-rm='one' aria-pressed='" + (mode !== "round") + "'>How far</button>" +
-        "<button type='button' data-rm='round' aria-pressed='" + (mode === "round") + "'>&amp; back</button>" +
+        "<button type='button' data-rm='one' aria-pressed='" + (mode !== "round") + "'>One way</button>" +
+        "<button type='button' data-rm='round' aria-pressed='" + (mode === "round") + "'>Round trip</button>" +
         "</span></div>" +
         (url ? "<img loading='lazy' src='" + esc(url) + "' alt='reachable driving area'>"
              : "<div class='cap'>Building the map…</div>") +
@@ -1081,6 +1141,8 @@
 
       var note = st.attributes.note
         ? "<div class='ka-warn'>" + esc(st.attributes.note) + "</div>" : "";
+      var fresh = KiaAccessCard._freshness(st.state, state, Date.now());
+      var staleNote = fresh.text ? "<div class='ka-stale' role='status'>" + esc(fresh.text) + "</div>" : "";
 
       var rmInp = this._rangeInputs(flat);
       if (rmInp) this._fetchRangeMap(rmInp, hass);
@@ -1096,11 +1158,13 @@
         "</div>" + refreshBtnHtml +
         "</div>" +
         alertHtml + chipHtml + note +
-        "</div></div>" +
+        "</div></div>" + staleNote +
         this._rangeMapSection(rmInp, hass) +
         "<div class='ka-actions'>" +
-        climateHtml(this._clim(), this._tempUnit(), this._climBounds()) +
-        actionsGroupsHtml(state.canPlugIn, this._region, flat) +
+        actionsGroupsHtml(state.canPlugIn, this._region, flat, {
+          state: state, stale: fresh.unsure,
+          climate: climateHtml(this._clim(), this._tempUnit(), this._climBounds())
+        }) +
         "</div>" +
         "<table class='ka-table'>" + rows + "</table>" +
         "</div></ha-card><style>" + STYLE + "</style>";

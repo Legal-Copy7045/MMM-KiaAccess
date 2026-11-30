@@ -9,6 +9,7 @@ the vehicle's own lock entity.
 Run: pip install homeassistant && python test/service_authorization_test.py
 """
 import asyncio
+import re
 import os
 import sys
 
@@ -130,11 +131,27 @@ except Unauthorized as exc:
 _check(_FakeHass({}), _FakeCall(_FakeContext("ghost")), coordinator)
 
 # ---- no lock entity registered for this entry_id (shouldn't happen -- every
-# entry gets one) -- fails open rather than blocking a legitimate call over
-# a lookup that should always succeed ----
+# entry gets one) -- fails CLOSED for a restricted user: nothing to check the
+# permission against must not mean "allowed" ----
 _install_registry({})
 hass = _FakeHass({"u1": _FakeUser(is_admin=False, allowed_entities=[])})
-_check(hass, _FakeCall(_FakeContext("u1")), coordinator)
+try:
+    _check(hass, _FakeCall(_FakeContext("u1")), coordinator)
+    raise AssertionError("a restricted user must be refused when the lock entity is missing")
+except Unauthorized:
+    pass
 _install_registry(_REGISTRY_MAP)
+
+# ---- every domain service that acts on an entry checks the caller: the
+# commands, and also refresh_calendar_destinations, set_charge_cost and
+# test_alert (which can spend the routing budget, rewrite stored charge costs
+# and fire alerts at the owner's phone) ----
+import inspect  # noqa: E402
+import custom_components.kia_access as _pkg  # noqa: E402
+_src = inspect.getsource(_pkg)
+for _name in ("_refresh_calendar", "_set_charge_cost", "_test_alert"):
+    _m = re.search(rf"async def {_name}\(call: ServiceCall\) -> None:(.*?)\n    async def |async def {_name}\(call: ServiceCall\) -> None:(.*)", _src, re.S)
+    _body = (_m.group(1) or _m.group(2) or "")[:1500]
+    assert "await _check_command_authorized(hass, call, coordinator)" in _body, _name
 
 print("all service authorization tests passed")

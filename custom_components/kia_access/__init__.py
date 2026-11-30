@@ -105,14 +105,13 @@ def _migrate_unique_id(hass: HomeAssistant, entry: ConfigEntry) -> None:
         # destructive to do unattended (which one has the right options,
         # history, automations pointed at it?). Surface it instead.
         _LOGGER.warning(
-            "Kia Access: entry %s (VIN %s) has a stale unique_id from before "
+            "Kia Access: entry %s (VIN ending %s) has a stale unique_id from before "
             "v2.53 and can't be auto-repaired -- entry %s already owns the "
-            "correct id (%s). If these two entries track the same physical "
+            "correct id. If these two entries track the same physical "
             "vehicle, remove the duplicate one manually.",
             entry.entry_id,
-            vin,
+            str(vin)[-4:],
             other.entry_id,
-            target,
         )
         return
     hass.config_entries.async_update_entry(entry, unique_id=target)
@@ -174,6 +173,10 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     a stale identity indefinitely (it would otherwise only self-heal the
     next time it's individually reloaded or re-enabled)."""
     websocket_api.async_register_command(hass, _ws_map_keys)
+    # the failed-login state lives in HA's own .storage, not in the
+    # HACS-managed integration folder
+    if getattr(hass, "config", None) is not None:
+        kia_client.set_state_dir(hass.config.path(".storage"))
     for entry in hass.config_entries.async_entries(DOMAIN):
         _migrate_unique_id(hass, entry)
     return True
@@ -515,9 +518,9 @@ async def _check_command_authorized(hass: HomeAssistant, call: ServiceCall, coor
     )
     if entity_id is None:
         # nothing registered to check against (shouldn't happen -- every
-        # entry gets a lock entity) -- fail open rather than block a
-        # legitimate call over a lookup that should always succeed
-        return
+        # entry gets a lock entity): fail closed for a restricted user, since
+        # an admin or an automation never reaches this point
+        raise Unauthorized(context=call.context, permission=POLICY_CONTROL)
     if not user.permissions.check_entity(entity_id, POLICY_CONTROL):
         raise Unauthorized(
             context=call.context, entity_id=entity_id, permission=POLICY_CONTROL
@@ -610,6 +613,7 @@ def _register_services(hass: HomeAssistant) -> None:
 
     async def _refresh_calendar(call: ServiceCall) -> None:
         coordinator = _coordinator_for(hass, call)
+        await _check_command_authorized(hass, call, coordinator)
         # Must share coordinator._calendar_lock with _refresh_calendar_and_routes()
         # (the poll-triggered / 1-min-timer path) -- calling
         # async_refresh_calendar_pois()/_refresh_drive_times() directly here
@@ -642,6 +646,7 @@ def _register_services(hass: HomeAssistant) -> None:
 
     async def _set_charge_cost(call: ServiceCall) -> None:
         coordinator = _coordinator_for(hass, call)
+        await _check_command_authorized(hass, call, coordinator)
         try:
             await coordinator.set_charge_cost(
                 float(call.data["cost"]), call.data.get("started_at")
@@ -665,6 +670,7 @@ def _register_services(hass: HomeAssistant) -> None:
         For checking a notify target / the alert_to_phone blueprint / quiet
         hours / action buttons without waiting for the real thing to happen."""
         coordinator = _coordinator_for(hass, call)
+        await _check_command_authorized(hass, call, coordinator)
         reason = call.data.get("reason", "unlocked")
         level = call.data.get("level", "warning")
         active = call.data.get("active", True)

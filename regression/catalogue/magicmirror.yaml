@@ -6,3 +6,5 @@
   match: ['^unit:js:test/(node_helper|stress-node-helper)\.test\.js$', '^unit:js:test/setup-python\.test\.js$']
 - feature: Webhook and Prometheus exporter outputs
   match: ['^unit:js:test/(webhook|exporter)\.test\.js$']
+- feature: The mirror's socket can't run other programs, redirect webhooks or the Home Assistant source, or write unknown cache files
+  match: ['^unit:js:test/node-helper-socket-trust\.test\.js$']

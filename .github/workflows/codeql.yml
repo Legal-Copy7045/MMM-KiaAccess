@@ -13,6 +13,6 @@ jobs:
       contents: read
       actions: read
       security-events: write
-    uses: Legal-Copy7045/project-standards/.github/workflows/codeql.yml@1f5964bc45844dc0cefda0374af8f8128daa1b40 # v1.1.0
+    uses: Legal-Copy7045/project-standards/.github/workflows/codeql.yml@7702e424ac10ad995596f1f386d0027613a2560e # v1.3.0
     with:
       languages: '["actions", "python", "javascript-typescript"]'

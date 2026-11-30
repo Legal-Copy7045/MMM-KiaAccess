@@ -4,8 +4,8 @@
   manual: ["install from HACS on a fresh Home Assistant"]
 - feature: Polling, stale data and the quick retry (coordinator)
   match: ['^unit:py:test/coordinator_(stress|stale)_test\.py$', '^unit:py:test/account_poll_test\.py$']
-- feature: Car wake-ups only when allowed (poll directly, quiet hours, wake interval)
-  match: ['^unit:py:test/coordinator_wake_test\.py$']
+- feature: Car wake-ups only when allowed (poll directly, quiet hours, wake interval, charger alerts), and only the configured car
+  match: ['^unit:py:test/coordinator_wake_test\.py$', '^unit:py:test/fetch_wake_test\.py$', '^unit:py:test/coordinator_charger_alert_test\.py$']
 - feature: Climate entity (Fahrenheit/Celsius, hvac_mode with set_temperature)
   match: ['^unit:py:test/climate_entity_test\.py$', '^unit:js:test/card-climate-region\.test\.js$']
   manual: ["start and stop climate on the real car"]
@@ -21,8 +21,8 @@
 - feature: Lock, unlock and other commands reach the car
   match: ['^unit:py:test/dump_vehicle_test\.py$']
   manual: ["lock and unlock the real car from Home Assistant"]
-- feature: Lovelace card (car diagram, alerts, climate, doors, charging, find the car, status rows)
-  match: ['^page:chromium:page::(desktop|phone):card:']
+- feature: Lovelace card (car diagram, alerts, climate, doors, charging, find the car, status rows, the stale-data banner)
+  match: ['^page:chromium:page::(desktop|phone):card:', '^unit:js:test/card-freshness\.test\.js$']
 - feature: Range map card (Leaflet served by Home Assistant, no code from the internet)
   match: ['^page:chromium:page::(desktop|phone):range-map:', '^unit:js:test/card-leaflet-sri\.test\.js$']
 - feature: HA integration matches the shared engine (sync-core)

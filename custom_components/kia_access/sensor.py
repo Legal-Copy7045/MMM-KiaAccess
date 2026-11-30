@@ -1,6 +1,7 @@
 """Kia Access sensors, generated from entities.json."""
 from __future__ import annotations
 
+import hashlib
 import time
 from datetime import timedelta
 
@@ -395,14 +396,15 @@ class KiaAccessSummarySensor(KiaAccessEntity, SensorEntity):
         # (region:brand:username, same derivation as config_flow._account_uid()
         # minus the VIN) rather than merging every Kia Access vehicle on the
         # whole HA instance into one dropdown -- entry_id alone identifies a
-        # vehicle, not which account it belongs to. Already effectively
-        # public: it's the same string stored as this entry's own unique_id.
+        # vehicle, not which account it belongs to. A short hash, not the
+        # login itself: state attributes reach every signed-in user and the
+        # recorder's history, and the card only compares the values.
         d = self.coordinator.entry.data
-        out["account"] = ":".join([
+        out["account"] = hashlib.sha256(":".join([
             str(d.get(CONF_REGION, "USA")).upper(),
             str(d.get(CONF_BRAND, "KIA")).upper(),
             str(d.get("username", "")).lower(),
-        ])
+        ]).encode("utf-8")).hexdigest()[:12]
         # lets the Lovelace card pick the right climate set_temp unit/bounds
         # for THIS vehicle instead of assuming USA Fahrenheit
         # (climate_temp_unit() is the same source the native climate entity uses)

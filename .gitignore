@@ -13,4 +13,6 @@ venv/
 python-standalone/
 token.json
 token-*.json
+token-*.json.tmp
+authstate-*.json
 cache/

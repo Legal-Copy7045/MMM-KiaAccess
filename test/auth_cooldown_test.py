@@ -52,8 +52,10 @@ class _FakeVehicleManager:
 
     def check_and_refresh_token(self):
         _CONTROL["calls"] += 1
+        if _CONTROL["fail"] == "network":
+            raise ConnectionError("simulated: DNS lookup failed")
         if _CONTROL["fail"]:
-            raise Exception("simulated: 'int' object has no attribute 'get'")
+            raise _AuthenticationError("Re-login failed: 'int' object has no attribute 'get'")
 
     @property
     def vehicles(self):
@@ -398,5 +400,32 @@ with tempfile.TemporaryDirectory() as tmpdir:
     assert K._state_for_attempt(path, JOB) == {}
     with open(path, encoding="utf-8") as fh:
         assert json.load(fh) == {}
+
+# ---- only a rejected login counts: a network outage (or timeout, rate limit,
+# server error) during connect() is re-raised but never recorded, so it can't
+# start or escalate the cooldown ----
+with tempfile.TemporaryDirectory() as tmpdir:
+    _reset(tmpdir)
+    _CONTROL["fail"] = "network"
+    for _ in range(K.AUTH_FAILURE_THRESHOLD + 2):
+        try:
+            K.connect(JOB)
+            raise AssertionError("connect() should have raised")
+        except ConnectionError:
+            pass
+        except K.ClientError as e:
+            raise AssertionError(f"a network error must not trip the cooldown: {e}")
+        _NOW["t"] += 5
+    assert K._load_auth_state(K._auth_state_file(JOB)) == {}, "network errors must not be recorded"
+    _CONTROL["fail"] = False
+
+# ---- Home Assistant keeps the state in its own folder, not next to kia_client.py ----
+with tempfile.TemporaryDirectory() as tmpdir:
+    try:
+        K.set_state_dir(tmpdir)
+        assert os.path.dirname(K._auth_state_file(JOB)) == tmpdir
+        assert os.path.basename(K._auth_state_file(JOB)).startswith("kia_access.authstate-")
+    finally:
+        K.set_state_dir(None)
 
 print("all auth_cooldown tests passed")

@@ -105,16 +105,19 @@
 
   var STYLE =
     ".krm-wrap{position:relative}" +
-    "#krm-map{width:100%;border-radius:12px;overflow:hidden;background:var(--secondary-background-color)}" +
-    ".krm-msg{padding:16px;color:var(--secondary-text-color)}" +
+    "#krm-map{width:100%;border-radius:12px;overflow:hidden;background:var(--secondary-background-color,#e5e5e5)}" +
+    ".krm-msg{padding:16px;color:var(--secondary-text-color,#727272)}" +
     ".krm-ctl{position:absolute;top:10px;right:10px;z-index:500;display:flex;" +
-    "border:1px solid var(--divider-color);border-radius:14px;overflow:hidden;" +
-    "background:var(--card-background-color);box-shadow:0 1px 4px #0003}" +
-    ".krm-ctl button{border:0;background:transparent;color:var(--secondary-text-color);" +
+    "border:1px solid var(--divider-color,rgba(0,0,0,.12));border-radius:14px;overflow:hidden;" +
+    "background:var(--card-background-color,#fff);box-shadow:0 1px 4px #0003}" +
+    ".krm-ctl button{border:0;background:transparent;color:var(--secondary-text-color,#727272);" +
     "font:inherit;font-size:.8em;padding:5px 11px;cursor:pointer}" +
-    ".krm-ctl button[aria-pressed=true]{background:var(--primary-color);color:var(--text-primary-color,#fff)}" +
-    ".krm-cap{padding:8px 12px 2px;font-size:.85em;color:var(--secondary-text-color)}" +
-    ".krm-cap b.ok{color:var(--primary-color)} .krm-cap b.no{color:var(--error-color)}" +
+    ".krm-ctl button[aria-pressed=true]{background:var(--primary-color,#03a9f4);color:var(--text-primary-color,#fff)}" +
+    // phones: the toggle and the zoom buttons at least 44x44 px
+    "@media (max-width:600px){.krm-ctl button{min-height:44px;padding:10px 14px}" +
+    "#krm-map .leaflet-bar a,#krm-map .leaflet-control-zoom a{width:44px;height:44px;line-height:44px}}" +
+    ".krm-cap{padding:8px 12px 2px;font-size:.85em;color:var(--secondary-text-color,#727272)}" +
+    ".krm-cap b.ok{color:var(--primary-color,#03a9f4)} .krm-cap b.no{color:var(--error-color,#db4437)}" +
     ".krm-car{width:16px;height:16px;border-radius:50%;background:#4ea1ff;" +
     "border:3px solid #fff;box-shadow:0 0 0 6px #4ea1ff44,0 1px 4px #0006}" +
     ".krm-pin{transform:translate(-50%,-100%);text-align:center;white-space:nowrap}" +
@@ -123,8 +126,8 @@
     ".krm-pin .l{font-size:11px;font-weight:600;background:#000a;color:#fff;" +
     "padding:0 5px;border-radius:5px;margin-top:2px;display:inline-block}" +
     ".krm-pin.ok .d{background:var(--success-color,#4caf50)} .krm-pin.no .d{background:var(--error-color,#e53935)}" +
-    ".leaflet-container{font:inherit;background:var(--secondary-background-color)}" +
-    ".leaflet-bar a{background:var(--card-background-color);color:var(--primary-text-color);border-color:var(--divider-color)}";
+    ".leaflet-container{font:inherit;background:var(--secondary-background-color,#e5e5e5)}" +
+    ".leaflet-bar a{background:var(--card-background-color,#fff);color:var(--primary-text-color,#212121);border-color:var(--divider-color,rgba(0,0,0,.12))}";
 
   class KiaRangeMapCard extends HTMLElement {
     setConfig(config) {
@@ -283,8 +286,8 @@
         "<ha-card><div class='krm-wrap'>" +
         "<div id='krm-map' style='height:" + h + "px'></div>" +
         "<div class='krm-ctl'>" +
-        "<button data-m='one' aria-pressed='true'>How far</button>" +
-        "<button data-m='round'>&amp; back</button>" +
+        "<button data-m='one' aria-pressed='true'>One way</button>" +
+        "<button data-m='round'>Round trip</button>" +
         "</div>" +
         "<div class='krm-cap' data-cap></div>" +
         "</div></ha-card><style>" + STYLE + "</style>";

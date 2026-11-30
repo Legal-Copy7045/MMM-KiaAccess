@@ -789,6 +789,19 @@ _diag_entry = type("Entry", (), {
 _diag_hass = type("H", (), {
     "data": {const.DOMAIN: {}},
 })()
+# VINs carried as VALUES or dict KEYS in the fetch meta (emptyVehicles,
+# vehicleErrors, the empty-state warning) can't be caught by key-based
+# redaction: diagnostics reduces them to counts
+_vin = "KNDTEST0000000001"
+_coord = type("C", (), {"vehicle": {}, "meta": {
+    "emptyVehicles": [_vin], "vehicleErrors": {_vin: "resCode 5031"},
+    "warning": f"Kia returned an empty state for {_vin}"}})()
+_vin_hass = type("H", (), {"data": {const.DOMAIN: {"diag": _coord}}})()
+_vin_out = asyncio.run(diag.async_get_config_entry_diagnostics(_vin_hass, _diag_entry))
+assert _vin not in repr(_vin_out), "the VIN must not appear anywhere in diagnostics"
+assert _vin_out["meta"]["emptyVehicles"] == {"count": 1}
+assert _vin_out["meta"]["vehicleErrors"] == {"count": 1}
+
 _diag_result = asyncio.run(diag.async_get_config_entry_diagnostics(_diag_hass, _diag_entry))
 _diag_options = _diag_result["entry"]["options"]
 assert _diag_options["routing_api_key"] != "tomtom-secret-abc123", (

@@ -56,9 +56,9 @@ function statusEntity(entryId) {
 {
   const { KiaRangeMapCard } = loadCardModule();
   const card = new KiaRangeMapCard();
-  card.setConfig({ entity: "sensor.melodev_status" });
+  card.setConfig({ entity: "sensor.demo_ev_status" });
   const { hass, calls } = fakeHass({
-    states: { "sensor.melodev_status": statusEntity("entry-1") }
+    states: { "sensor.demo_ev_status": statusEntity("entry-1") }
   });
   card._hass = hass;
 
@@ -78,9 +78,9 @@ function statusEntity(entryId) {
 {
   const { KiaRangeMapCard } = loadCardModule();
   const card = new KiaRangeMapCard();
-  card.setConfig({ entity: "sensor.melodev_status" });
+  card.setConfig({ entity: "sensor.demo_ev_status" });
   const { hass } = fakeHass({
-    states: { "sensor.melodev_status": statusEntity("entry-2") }
+    states: { "sensor.demo_ev_status": statusEntity("entry-2") }
   });
   card._hass = hass;
   card._inputs(); // kicks off the fetch
@@ -98,11 +98,11 @@ function statusEntity(entryId) {
   const { KiaRangeMapCard } = loadCardModule();
   const card = new KiaRangeMapCard();
   card.setConfig({
-    entity: "sensor.melodev_status",
+    entity: "sensor.demo_ev_status",
     range_map: { api_key: "configured-geo", tomtom_key: "configured-tt" }
   });
   const { hass, calls } = fakeHass({
-    states: { "sensor.melodev_status": statusEntity("entry-3") }
+    states: { "sensor.demo_ev_status": statusEntity("entry-3") }
   });
   card._hass = hass;
   const inp = card._inputs();
@@ -144,9 +144,9 @@ function statusEntity(entryId) {
 {
   const { KiaAccessCard } = loadCardModule();
   const card = new KiaAccessCard();
-  card.setConfig({ entity: "sensor.melodev_status", range_map: {} });
+  card.setConfig({ entity: "sensor.demo_ev_status", range_map: {} });
   const { hass, calls } = fakeHass({
-    states: { "sensor.melodev_status": statusEntity("entry-4") }
+    states: { "sensor.demo_ev_status": statusEntity("entry-4") }
   });
   card._hass = hass;
   card._entryId = "entry-4"; // normally set by _render() before _rangeInputs() runs
@@ -168,9 +168,9 @@ function statusEntity(entryId) {
 {
   const { KiaAccessCard } = loadCardModule();
   const card = new KiaAccessCard();
-  card.setConfig({ entity: "sensor.melodev_status" }); // no range_map key
+  card.setConfig({ entity: "sensor.demo_ev_status" }); // no range_map key
   const { hass, calls } = fakeHass({
-    states: { "sensor.melodev_status": statusEntity("entry-5") }
+    states: { "sensor.demo_ev_status": statusEntity("entry-5") }
   });
   card._hass = hass;
   card._entryId = "entry-5";
@@ -186,9 +186,9 @@ function statusEntity(entryId) {
 {
   const { KiaAccessCard } = loadCardModule();
   const card = new KiaAccessCard();
-  card.setConfig({ entity: "sensor.melodev_status", range_map: { tomtom_key: "configured-tt" } });
+  card.setConfig({ entity: "sensor.demo_ev_status", range_map: { tomtom_key: "configured-tt" } });
   const { hass, calls } = fakeHass({
-    states: { "sensor.melodev_status": statusEntity("entry-6") }
+    states: { "sensor.demo_ev_status": statusEntity("entry-6") }
   });
   card._hass = hass;
   card._entryId = "entry-6";

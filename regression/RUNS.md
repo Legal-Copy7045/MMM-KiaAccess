@@ -1,1 +1,6 @@
 # Regression runs
+
+| Date (UTC) | Commit | Version | Audit | Pass | Fail | Skip | Manual due | Failing IDs | Findings | Report |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-11-30 12:28 | `6644f2c` | 2.125.0 | full (full check) | 75 | 0 | 1 | 5 | none | 2 high, 6 medium, 7 low, 2 info | [regression](https://claude.ai/artifact/32ztqL7aLzYL8EiBbim5T3) · [walkthrough](https://claude.ai/artifact/TsvrU3g957M8CwPyasUBnQ) |
+

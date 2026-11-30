@@ -355,6 +355,11 @@ reported finish time a little later; it can never cause an extra start/stop
 notification pair. Leave it blank to keep using the status entity's own end
 time, exactly as before.
 
+On each charger start and stop, Kia Access refreshes the car's numbers for
+the alert. That read comes from Kia's server cache; it only wakes the car
+when **Poll the car directly** is on and the wake isn't blocked by quiet
+hours or the minimum wake interval.
+
 Works the same for any integration that exposes a genuinely on/off (or
 enum) charging-status entity and, optionally, a real cumulative kWh sensor
 and/or a live power sensor — nothing charger-brand-specific is read. This

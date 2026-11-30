@@ -15,6 +15,9 @@ module (`MMM-KiaAccess.js`, `node_helper.js`) for Kia/Hyundai/Genesis cars, shar
 - A merged `VERSION` bump is the release: CI tags `v<VERSION>` and publishes the GitHub Release (what HACS installs) with
   that version's CHANGELOG section as its notes. `package.json` and `manifest.json` must carry the same version
   (`.github/scripts/check_versions.py`).
+- A regression, walkthrough or full check (`/regression`, `/walkthrough`, `/full-check`) stays a read-only check. Afterwards,
+  findings with a clear fix go into the next release without asking; ask the owner first only when the fix is uncertain,
+  weakens a security setting, changes a legal or governance rule, or merges or removes pages.
 - The library pin (`hyundai_kia_connect_api`) is the same in `requirements.txt` and `manifest.json`; the weekly upstream
   review (`.github/upstream-review.json`) bumps it, not Dependabot.
 

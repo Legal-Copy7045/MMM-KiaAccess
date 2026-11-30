@@ -2250,7 +2250,12 @@ class KiaAccessCoordinator(DataUpdateCoordinator):
                 # just stays whatever it was), so this never raises out to
                 # the outer except and abort the alert entirely over a bad
                 # poll.
-                self._force_next_refresh = True
+                # Only a live wake when the owner allows waking the car
+                # ("Poll the car directly" on, outside quiet hours and the
+                # minimum wake interval); otherwise just read Kia's server
+                # cache now, which never wakes the car.
+                if self._poll_car_directly() and self._wake_allowed():
+                    self._force_next_refresh = True
                 await self.async_request_refresh()
 
             if charging:

@@ -63,9 +63,22 @@ def account_token_file(job) -> str:
     return os.path.join(_HERE, f"token-{_job_account_hash(job)}.json")
 
 
+# Where the per-account auth state goes. None: next to this file (the
+# MagicMirror module folder, git-ignored). Home Assistant sets its own
+# .storage folder (set_state_dir()), so nothing is written into the
+# HACS-managed integration folder.
+STATE_DIR = None
+
+
+def set_state_dir(path) -> None:
+    global STATE_DIR
+    STATE_DIR = path
+
+
 def _auth_state_file(job) -> str:
-    """Per-account, alongside the token file (same _HERE + account-hash
-    convention account_token_file() already uses)."""
+    """Per-account, keyed by the same account hash as the token file."""
+    if STATE_DIR:
+        return os.path.join(STATE_DIR, f"kia_access.authstate-{_job_account_hash(job)}.json")
     return os.path.join(_HERE, f"authstate-{_job_account_hash(job)}.json")
 
 
@@ -802,10 +815,19 @@ def connect(job, token_file=None):
         )
 
     try:
+        from hyundai_kia_connect_api.exceptions import AuthenticationError
+    except Exception:  # library stubbed/absent: treat any failure as a rejection
+        AuthenticationError = Exception  # noqa: N806
+
+    try:
         vm.check_and_refresh_token()
     except AuthenticationOTPRequired as exc:
         raise OtpRequired(ENROLL_HINT) from exc
-    except Exception as exc:
+    except AuthenticationError as exc:
+        # only a rejected login counts towards the cooldown (the same rule as
+        # _refresh_cached_state()): a network outage, timeout, rate limit or
+        # server error is re-raised without being recorded, so a long outage
+        # can't escalate the pause for hours after the network is back
         cooldown = _note_auth_failure(job, exc)
         if cooldown is not None:
             raise cooldown from exc
@@ -860,6 +882,13 @@ def _vehicle_key_dict(v: dict) -> str:
     return str(v.get("id") or "").strip().upper()
 
 
+def mask_vin(vin) -> str:
+    """A VIN (or vehicle id) for messages and logs: only its last 4 characters ("…0001"), enough to tell
+    cars apart without putting the whole VIN in log files people paste into bug reports."""
+    vin = str(vin or "").strip()
+    return vin if len(vin) <= 4 else "…" + vin[-4:]
+
+
 def _select_vehicles(vm, vin):
     vin = str(vin or "").strip().upper()
     out = []
@@ -888,13 +917,13 @@ def _no_match_error(vm, vin) -> "ClientError":
         )
     if not seen:
         return ClientError(
-            f"no vehicle on the account matches the configured VIN {vin!r} -- "
+            f"no vehicle on the account matches the configured VIN {mask_vin(vin)!r} -- "
             "the account API returned 0 vehicles this poll (a transient gap, "
             "or the account temporarily has no cloud-connected vehicle)"
         )
     return ClientError(
-        f"no vehicle on the account matches the configured VIN {vin!r} -- "
-        f"the account currently has: {', '.join(seen)}. If the car's real VIN "
+        f"no vehicle on the account matches the configured VIN {mask_vin(vin)!r} -- "
+        f"the account currently has: {', '.join(mask_vin(v) for v in seen)}. If the car's real VIN "
         "isn't in that list, remove and re-add the integration to pick it up "
         "fresh; if it IS in that list, the config's stored VIN doesn't match "
         "it (re-run Configure and re-select the vehicle)."
@@ -919,12 +948,18 @@ def fetch(job, token_file=None):
         # back (HA's AccountPoller reads the whole account in one call, but
         # one car's "poll directly" must not wake a sibling car that's in
         # its own quiet hours / wake interval)
-        wake_vin = str(job.get("wakeVin") or "")
+        # with no wakeVin: wake only the configured car (`vin`), or in
+        # MagicMirror's rotate mode only the listed ones (`wakeVins`) -- never
+        # every car on the account just because allVehicles reads them all
+        wake_vin = str(job.get("wakeVin") or job.get("vin") or "")
+        wake_list = {str(x).strip().upper() for x in (job.get("wakeVins") or []) if str(x).strip()}
 
         def _do_refresh():
             # one car at a time (force_refresh_all_vehicles_states() stops at
             # the first failing car): the others still wake
-            for v in _select_vehicles(vm, wake_vin):  # all of them when no wakeVin
+            targets = ([v for v in vm.vehicles.values() if _vehicle_key(v) in wake_list]
+                       if wake_list and not job.get("wakeVin") else _select_vehicles(vm, wake_vin))
+            for v in targets:  # every car only when neither wakeVin, vin nor wakeVins is set
                 try:
                     vm.force_refresh_vehicle_state(v.id)
                 except Exception as exc:  # noqa: BLE001
@@ -999,7 +1034,7 @@ def fetch(job, token_file=None):
     if empty:
         which = (
             "this vehicle" if len(vehicles) == 1
-            else ", ".join(str(v.get("VIN") or v.get("id") or "?") for v in empty)
+            else ", ".join(mask_vin(v.get("VIN") or v.get("id") or "?") for v in empty)
         )
         meta["warning"] = (
             f"Kia returned an empty state for {which}. Open the Kia app "
