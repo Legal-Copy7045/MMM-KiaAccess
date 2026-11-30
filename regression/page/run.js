@@ -42,6 +42,10 @@ function hassFor(fixture) {
   const attrs = { kia_access_raw: true, entry_id: "entry-demo", vehicle_name: "Demo EV9", region: "USA",
     account: "USA:KIA:demo@example.invalid", location_latitude: 40.71, location_longitude: -111.75 };
   for (const [k, v] of Object.entries(fx.flat || {})) attrs[k.replace(/^vehicle\./, "")] = v;
+  // fixtures written as a car state (no `flat`, e.g. 04) map onto the same attributes
+  const STATE_KEYS = { locked: "is_locked", charging: "ev_battery_is_charging", plugged: "ev_battery_is_plugged_in",
+    batteryPct: "ev_battery_percentage", chargeLimitPct: "ev_charge_limits_ac" };
+  for (const [k, v] of Object.entries(fx.flat ? {} : fx.state || {})) if (STATE_KEYS[k]) attrs[STATE_KEYS[k]] = v;
   const states = {
     // reported an hour ago: recent enough that the card trusts the state shown
     "sensor.demo_ev9_status": { entity_id: "sensor.demo_ev9_status", state: new Date(Date.now() - 3600e3).toISOString(), attributes: attrs },
@@ -77,6 +81,11 @@ async function routeAll(page) {
 
 async function mountCard(page, p) {
   await page.goto(ORIGIN + "/");
+  // Home Assistant's ha-icon only exists inside HA: a 16 px stand-in keeps the buttons' real width
+  await page.evaluate(() => customElements.define("ha-icon", class extends HTMLElement {
+    connectedCallback() { Object.assign(this.style, { display: "inline-block", width: "16px", height: "16px",
+      borderRadius: "3px", background: "currentColor", opacity: ".45" }); }
+  }));
   await page.addScriptTag({ path: BUNDLE });
   const hass = hassFor(p.fixture);
   await page.evaluate(({ hass, kind }) => {

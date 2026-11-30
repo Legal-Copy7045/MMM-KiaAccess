@@ -813,20 +813,31 @@ def connect(job, token_file=None):
             "rate-limited or locked out in the first place."
         )
 
+    # Transient failures -- the network (requests' errors are OSErrors), a
+    # timeout, a rate limit, the server being temporarily unavailable -- are
+    # re-raised without being recorded, so a long outage can't start or
+    # escalate the pause. Every other failure here counts as a rejected login:
+    # the library reports some of those as AuthenticationError, but Hyundai
+    # and Genesis USA (and Kia USA for most codes) reject a bad password with
+    # a plain APIError, so narrowing this to AuthenticationError would let a
+    # broken login retry forever -- the lockout this breaker exists to stop.
+    transient = [OSError]
     try:
-        from hyundai_kia_connect_api.exceptions import AuthenticationError
-    except Exception:  # library stubbed/absent: treat any failure as a rejection
-        AuthenticationError = Exception  # noqa: N806
+        from hyundai_kia_connect_api import exceptions as _exc
+        for name in ("RateLimitingError", "ServiceTemporaryUnavailable", "RequestTimeoutError"):
+            if hasattr(_exc, name):
+                transient.append(getattr(_exc, name))
+    except Exception:  # library stubbed/absent
+        pass
+    transient = tuple(transient)
 
     try:
         vm.check_and_refresh_token()
     except AuthenticationOTPRequired as exc:
         raise OtpRequired(ENROLL_HINT) from exc
-    except AuthenticationError as exc:
-        # only a rejected login counts towards the cooldown (the same rule as
-        # _refresh_cached_state()): a network outage, timeout, rate limit or
-        # server error is re-raised without being recorded, so a long outage
-        # can't escalate the pause for hours after the network is back
+    except transient:
+        raise
+    except Exception as exc:
         cooldown = _note_auth_failure(job, exc)
         if cooldown is not None:
             raise cooldown from exc
@@ -882,10 +893,11 @@ def _vehicle_key_dict(v: dict) -> str:
 
 
 def mask_vin(vin) -> str:
-    """A VIN (or vehicle id) for messages and logs: only its last 4 characters ("…0001"), enough to tell
-    cars apart without putting the whole VIN in log files people paste into bug reports."""
+    """A VIN for messages and logs: only its last 4 characters ("…0001"), enough to tell cars apart without
+    putting the whole VIN in log files people paste into bug reports. Anything that isn't VIN-shaped (17
+    letters and digits) -- a Kia USA vehicle id, a placeholder -- is returned as is."""
     vin = str(vin or "").strip()
-    return vin if len(vin) <= 4 else "…" + vin[-4:]
+    return "…" + vin[-4:] if len(vin) == 17 and vin.isalnum() else vin
 
 
 def _select_vehicles(vm, vin):

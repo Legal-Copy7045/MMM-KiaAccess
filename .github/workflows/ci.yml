@@ -130,19 +130,19 @@ jobs:
   privacy:
     needs: changes
     if: github.event_name != 'push'
-    uses: Legal-Copy7045/project-standards/.github/workflows/privacy.yml@7702e424ac10ad995596f1f386d0027613a2560e # v1.3.0
+    uses: Legal-Copy7045/project-standards/.github/workflows/privacy.yml@8cbcd7a4e35485839edd17dc12e559e26aa0d99e # v1.5.4
 
   privacy-denylist:
     needs: changes
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref_name == 'main')
-    uses: Legal-Copy7045/project-standards/.github/workflows/privacy.yml@7702e424ac10ad995596f1f386d0027613a2560e # v1.3.0
+    uses: Legal-Copy7045/project-standards/.github/workflows/privacy.yml@8cbcd7a4e35485839edd17dc12e559e26aa0d99e # v1.5.4
     with: {denylist: true}
     secrets: inherit
 
   secrets:
     needs: changes
     if: github.event_name != 'push'
-    uses: Legal-Copy7045/project-standards/.github/workflows/gitleaks.yml@7702e424ac10ad995596f1f386d0027613a2560e # v1.3.0
+    uses: Legal-Copy7045/project-standards/.github/workflows/gitleaks.yml@8cbcd7a4e35485839edd17dc12e559e26aa0d99e # v1.5.4
     with: {full-history: "${{ needs.changes.outputs.full == 'true' }}"}
 
   # ---------------------------------------------------------------- slow groups (only when their files changed)
@@ -213,7 +213,7 @@ jobs:
     if: needs.changes.outputs.release == 'true'
     permissions:
       contents: write
-    uses: Legal-Copy7045/project-standards/.github/workflows/release.yml@7702e424ac10ad995596f1f386d0027613a2560e # v1.3.0
+    uses: Legal-Copy7045/project-standards/.github/workflows/release.yml@8cbcd7a4e35485839edd17dc12e559e26aa0d99e # v1.5.4
     with:
       title: "Kia Access"
 

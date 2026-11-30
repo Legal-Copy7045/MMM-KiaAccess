@@ -400,7 +400,11 @@ class KiaAccessSummarySensor(KiaAccessEntity, SensorEntity):
         # login itself: state attributes reach every signed-in user and the
         # recorder's history, and the card only compares the values.
         d = self.coordinator.entry.data
-        out["account"] = hashlib.sha256(":".join([
+        # salted with this Home Assistant install's own id (async_setup), so
+        # the value can't be used to confirm a guessed login offline
+        hass = getattr(self.coordinator, "hass", None)
+        salt = str((getattr(hass, "data", None) or {}).get(f"{DOMAIN}_salt", ""))
+        out["account"] = hashlib.sha256(":".join([salt,
             str(d.get(CONF_REGION, "USA")).upper(),
             str(d.get(CONF_BRAND, "KIA")).upper(),
             str(d.get("username", "")).lower(),

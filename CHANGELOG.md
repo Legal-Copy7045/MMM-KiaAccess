@@ -7,6 +7,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 To update: HACS → Kia Access → Update, then restart Home Assistant. MagicMirror:
 `cd ~/MagicMirror/modules/MMM-KiaAccess && git pull && npm install`, then restart MagicMirror.
 
+## [2.126.1] - 2026-11-30
+
+Fixes from a second full security check, run on 2.126.0's changes before this release.
+
+### Security
+
+- **The failed-login pause works for Hyundai and Genesis cars in the US again.** 2.126.0 stopped counting their
+  rejected sign-ins, because the library reports those as a general error. A wrong password could then be retried
+  on every poll, which is how an account gets locked. Every rejected sign-in counts again; only network outages,
+  timeouts, rate limits and temporary server errors don't.
+- **MagicMirror: closed the remaining ways another device on your network could misuse the module.** A request with
+  a different Home Assistant address or token is now refused instead of being given yours, so it can't read other
+  Home Assistant entities with your token. The webhook's address now comes only from your module's own settings,
+  never from the message that triggers it. A mirror can't be switched from the Kia source to a Home Assistant one
+  (or back) until MagicMirror restarts.
+- **Fewer places show your VIN or login email.** Home Assistant's "no vehicle matches" error shows only the last 4
+  characters of each VIN. A newly added car's entry is titled with the brand and those 4 characters instead of your
+  email and full VIN (existing entries keep their titles; rename them in Settings if you like). The status sensor's
+  account code is now salted per Home Assistant install, so it can't be used to confirm a guessed email.
+
+### Changed
+
+- The climate panel's button now reads "Stop climate".
+- The project follows the owner's project standard 1.5.4: before a release it checks whether a full security and
+  usability check is due (as it was for this one), and the shared build workflows are updated.
+
 ## [2.126.0] - 2026-11-30
 
 Fixes from the first full security and usability check of Kia Access.

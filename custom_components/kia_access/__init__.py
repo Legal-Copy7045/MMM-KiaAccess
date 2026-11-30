@@ -177,6 +177,12 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     # HACS-managed integration folder
     if getattr(hass, "config", None) is not None:
         kia_client.set_state_dir(hass.config.path(".storage"))
+    # per-install salt for the summary sensor's `account` grouping hash
+    try:
+        from homeassistant.helpers import instance_id
+        hass.data[f"{DOMAIN}_salt"] = await instance_id.async_get(hass)
+    except Exception:  # noqa: BLE001 -- a test double, or no instance id yet
+        hass.data.setdefault(f"{DOMAIN}_salt", "")
     for entry in hass.config_entries.async_entries(DOMAIN):
         _migrate_unique_id(hass, entry)
     return True

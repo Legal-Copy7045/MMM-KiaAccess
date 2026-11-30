@@ -533,8 +533,10 @@ class KiaAccessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     # -- executor helpers ---------------------------------------------------
     def _try_login_here(self):
-        """_try_login() with the failed-login state kept in HA's .storage
-        (async_setup sets the same folder; a first setup can run before it)."""
+        """_try_login() with HA's .storage set as kia_client's state folder
+        (async_setup sets the same folder; a first setup can run before it).
+        The setup and reauth forms are typed by a person and don't use the
+        automatic failed-login pause; it guards the unattended polling."""
         try:
             kia_client.set_state_dir(self.hass.config.path(".storage"))
         except AttributeError:  # a test double without hass.config
@@ -595,9 +597,11 @@ class KiaAccessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             CONF_GEOCODE: self._job.get(CONF_GEOCODE, False),
             CONF_TOKEN: token,
         }
-        title = f"{brand_display_name(self._job.get(CONF_BRAND))} ({self._job['username']})"
+        # no login email and no full VIN: Home Assistant shows entry titles in
+        # its UI and repeats them in setup log lines
+        title = brand_display_name(self._job.get(CONF_BRAND))
         if data[CONF_VIN]:
-            title += f" — {data[CONF_VIN]}"
+            title += f" ({kia_client.mask_vin(data[CONF_VIN])})"
         return self.async_create_entry(title=title, data=data)
 
     @staticmethod

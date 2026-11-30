@@ -56,7 +56,7 @@ const base = { region: "USA", brand: "KIA", password: "pw", vin: "VIN1", refresh
     `a non-Python program is never spawned (got ${spawned[0] && spawned[0].bin})`);
 }
 
-// ---- webhooks only for an account with a successful fetch; URL logged as origin only ----
+// ---- webhooks: settings only from the account's own fetch, once it succeeded ----
 {
   const helper = freshHelper(tmpCacheDir());
   const posts = [];
@@ -64,16 +64,22 @@ const base = { region: "USA", brand: "KIA", password: "pw", vin: "VIN1", refresh
   webhook.post = (url) => { posts.push(url); return Promise.resolve(500); };
   const hook = { enabled: true, url: "https://hooks.example.invalid/secret-path?token=abc", events: ["unlocked"] };
   const ev = { events: [{ type: "alert", reason: "unlocked", level: "warning" }] };
+  const own = Object.assign({}, base, { username: "a@example.invalid", webhook: hook });
   try {
     helper.handleWebhook(Object.assign({ region: "USA", brand: "KIA", username: "a@example.invalid", webhook: hook }, ev));
     assert.strictEqual(posts.length, 0, "no webhook before the account has fetched successfully");
-    helper.onPayload(helper.identifierFor(Object.assign({}, base, { username: "a@example.invalid" })),
-      Object.assign({}, base, { username: "a@example.invalid" }), { vehicle: { VIN: "VIN1" }, _meta: {} });
+    // a spoofed KIA_WEBHOOK for the REAL account (its key is visible in KIA_DATA), sent first
+    helper.handleWebhook(Object.assign({ region: "USA", brand: "KIA", username: "a@example.invalid",
+      webhook: { enabled: true, url: "http://127.0.0.1:9/internal", events: ["unlocked"] } }, ev));
+    helper.onPayload(helper.identifierFor(own), own, { vehicle: { VIN: "VIN1" }, _meta: {} });
+    // the real one, and the spoofed one again
     helper.handleWebhook(Object.assign({ region: "USA", brand: "KIA", username: "a@example.invalid", webhook: hook }, ev));
+    helper.handleWebhook(Object.assign({ region: "USA", brand: "KIA", username: "a@example.invalid",
+      webhook: { enabled: true, url: "http://127.0.0.1:9/internal", events: ["unlocked"] } }, ev));
     helper.handleWebhook(Object.assign({ region: "USA", brand: "KIA", username: "spoof@example.invalid",
       webhook: { enabled: true, url: "http://127.0.0.1:9/internal", events: ["unlocked"] } }, ev));
-    assert.ok(posts.every((u) => u === hook.url), "only the verified account's own webhook is sent: " + posts.join(", "));
-    assert.ok(posts.length >= 1, "the verified account's webhook is sent");
+    assert.deepStrictEqual(posts, [hook.url, hook.url],
+      "only the account's own configured webhook is ever sent: " + posts.join(", "));
   } finally {
     webhook.post = realPost;
   }
@@ -85,25 +91,40 @@ const base = { region: "USA", brand: "KIA", password: "pw", vin: "VIN1", refresh
   assert.ok(/webhook \$\{urlOrigin\(hook\.url\)\}/.test(src));
 }
 
-// ---- Home Assistant source: pinned once per process ----
+// ---- Home Assistant source: address and token pinned; a mismatch is refused, never filled in ----
 {
   const helper = freshHelper(tmpCacheDir());
-  const fetched = [];
+  const calls = [];
+  const failures = [];
   const realFetch = haSource.fetchFromHA;
-  haSource.fetchFromHA = (cfg) => { fetched.push(cfg.url); return new Promise(() => {}); };
+  helper.fail = (id, config, msg) => failures.push(msg);
+  haSource.fetchFromHA = (cfg) => { calls.push(cfg); return new Promise(() => {}); };
   try {
-    const ha = (url, id) => ({ source: "homeassistant", vin: id, homeassistant: { mode: "poll", url, token: "t" } });
-    helper.handleFetch(ha("http://ha.local:8123", "A"));
-    helper.handleFetch(ha("http://10.0.0.5:8080/admin", "B"));
-    assert.deepStrictEqual(fetched, ["http://ha.local:8123", "http://ha.local:8123"],
-      "a later notification can't point the helper at another address");
+    const ha = (vin, h) => ({ source: "homeassistant", vin, homeassistant: Object.assign({ mode: "poll" }, h) });
+    helper.handleFetch(ha("A", { url: "http://ha.local:8123", token: "REAL" }));
+    helper.handleFetch(ha("B", { url: "http://10.0.0.5:8080/admin", token: "REAL" }));
+    helper.handleFetch(ha("C", { entity: "alarm_control_panel.house" }));  // no url/token: must not borrow the real ones
+    assert.strictEqual(calls.length, 1, "only the module's own request is fetched");
+    assert.strictEqual(failures.length, 2, "the spoofed ones are refused");
     // a second module on the same Home Assistant keeps its own entity
-    const realFetch2 = haSource.fetchFromHA;
-    const entities = [];
-    haSource.fetchFromHA = (cfg) => { entities.push(cfg.entity); return new Promise(() => {}); };
-    helper.handleFetch({ source: "homeassistant", vin: "C", homeassistant: { mode: "poll", url: "http://ha.local:8123", token: "t", entity: "sensor.car_two_status" } });
-    haSource.fetchFromHA = realFetch2;
-    assert.deepStrictEqual(entities, ["sensor.car_two_status"], "each module keeps its own entity");
+    helper.handleFetch(ha("D", { url: "http://ha.local:8123", token: "REAL", entity: "sensor.car_two_status" }));
+    assert.strictEqual(calls[1].entity, "sensor.car_two_status", "each module keeps its own entity");
+  } finally {
+    haSource.fetchFromHA = realFetch;
+  }
+}
+{
+  // one data source per process: a Kia-source mirror can't be switched to a Home Assistant source
+  const helper = freshHelper(tmpCacheDir());
+  const calls = [];
+  const realFetch = haSource.fetchFromHA;
+  haSource.fetchFromHA = (cfg) => { calls.push(cfg); return new Promise(() => {}); };
+  helper.fail = () => {};
+  try {
+    helper.handleFetch(Object.assign({}, base, { username: "a@example.invalid", pythonBin: "python3" }));
+    helper.handleFetch({ source: "homeassistant", region: "R", brand: "B", username: "attacker",
+      homeassistant: { mode: "poll", url: "http://attacker.invalid", token: "t" } });
+    assert.strictEqual(calls.length, 0, "no Home Assistant fetch in a Kia-source mirror");
   } finally {
     haSource.fetchFromHA = realFetch;
   }
