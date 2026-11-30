@@ -5,7 +5,7 @@
     python3 regression/run.py                       every stage but walkthrough
     python3 regression/run.py --with-walkthrough    every stage and the walkthrough
     python3 regression/run.py --stage unit          one stage (repeatable)
-    python3 regression/run.py brief|report|log|summary|manual|schema|walkthrough-due ...   (standard.py)
+    python3 regression/run.py brief|report|log|summary|manual|schema|walkthrough-due|full-check-due ...   (standard.py)
 
 The ci, page, live and walkthrough stages are the commands in profile.yaml. The unit stage is this project's own:
 one check per test file (every node test the `npm test` script runs, every Python test scripts/test-python.js
@@ -22,7 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import standard  # noqa: E402
 
-TOOLING = {"brief", "report", "log", "summary", "manual", "schema", "walkthrough-due"}
+TOOLING = {"brief", "report", "log", "summary", "manual", "schema", "walkthrough-due", "full-check-due"}
 ROOT = standard.ROOT
 
 

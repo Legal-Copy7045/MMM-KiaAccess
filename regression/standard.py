@@ -9,6 +9,7 @@ everything after the stages to this module:
     report [--walkthrough]           out/*.json + out/findings/*.json -> out/report.html | out/walkthrough.html
     log [--walkthrough|--full-check] adds the RUNS.md / WALKTHROUGHS.md row
     summary                          <= 40 lines
+    full-check-due [--maintenance]   exit 0 + reasons when a full check is required before this release (3.7)
     manual KEY pass|fail [--note]    records a manual result for the current version
     schema findings|walkthrough      prints the JSON schema reviewers must answer with
     --version
@@ -38,7 +39,7 @@ try:
 except ImportError:  # pragma: no cover
     sys.exit("PyYAML is needed: pip install pyyaml")
 
-KIT_VERSION = "1.2.0"
+KIT_VERSION = "1.4.0"
 HERE = Path(__file__).resolve().parent          # regression/
 ROOT = HERE.parent
 OUT = HERE / "out"
@@ -670,6 +671,51 @@ def cmd_manual(args) -> None:
     print(f"{args.key}: {args.result} for {version()}")
 
 
+FULL_CHECK_MAX_DAYS = 7
+FULL_CHECK_MAX_RELEASES = 5
+
+
+def full_check_due(maintenance: bool = False) -> list[str]:
+    """Reasons a full check (regression + walkthrough) is required before this release (STANDARD.md 3.7); [] if none.
+
+    1. the newest full check is more than 7 days old; 2. 5 or more releases since it; 3. the release touches a
+    material path (profile.yaml `material_paths`); 4. a major release. A dependency-only maintenance release
+    (maintenance=True) is exempt from 1 and 2."""
+    reasons = []
+    rows = [r for r in runs_rows(HERE / "RUNS.md", RUNS_HEADER) if "full check" in r[3]]
+    last = rows[0] if rows else None
+    sha = re.search(r"[0-9a-f]{7,40}", last[1]).group(0) if last and re.search(r"[0-9a-f]{7,40}", last[1]) else ""
+    known = bool(sha) and subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], cwd=ROOT,
+                                         capture_output=True).returncode == 0
+    if not maintenance:
+        if not last:
+            reasons.append("no full check on record")
+        else:
+            try:
+                age = (dt.datetime.now(dt.timezone.utc) - dt.datetime.strptime(last[0][:16], "%Y-%m-%d %H:%M")
+                       .replace(tzinfo=dt.timezone.utc)).days
+            except ValueError:
+                age = FULL_CHECK_MAX_DAYS + 1
+            if age > FULL_CHECK_MAX_DAYS:
+                reasons.append(f"the newest full check is {age} days old (more than {FULL_CHECK_MAX_DAYS})")
+            if known:
+                after = set(git("tag", "-l", "v*", "--contains", sha).split()) - set(git("tag", "--points-at", sha).split())
+                if len(after) >= FULL_CHECK_MAX_RELEASES:
+                    reasons.append(f"{len(after)} releases since the last full check (at most {FULL_CHECK_MAX_RELEASES - 1})")
+            else:
+                reasons.append("the last full check's commit isn't in this clone (fetch more history to count releases)")
+    tag = git("describe", "--tags", "--abbrev=0", "--match", "v*")
+    changed = git("diff", "--name-only", f"{tag}..HEAD").splitlines() if tag else git("ls-files").splitlines()
+    pats = [re.compile(x) for x in profile().get("material_paths", []) or []]
+    hit = sorted({f for f in changed for x in pats if x.search(f)})
+    if hit:
+        reasons.append("touches material paths: " + ", ".join(hit[:8]) + (f" +{len(hit) - 8}" if len(hit) > 8 else ""))
+    cur = version().split(".")[0]
+    if tag and cur.isdigit() and tag.lstrip("v").split(".")[0].isdigit() and int(cur) > int(tag.lstrip("v").split(".")[0]):
+        reasons.append(f"major release ({tag} -> {version()})")
+    return reasons
+
+
 def walkthrough_due() -> bool:
     """True when a UI file changed since the newest WALKTHROUGHS.md row (or there is none)."""
     prev = last_commit(HERE / "WALKTHROUGHS.md", WALKS_HEADER)
@@ -691,11 +737,18 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("log"); p.add_argument("--walkthrough", action="store_true"); p.add_argument("--full-check", action="store_true")
     sub.add_parser("summary")
     sub.add_parser("walkthrough-due")
+    p = sub.add_parser("full-check-due", help="exit 0 and the reasons if a full check is required before this release")
+    p.add_argument("--maintenance", action="store_true", help="dependency-only maintenance release (exempt from age and count)")
     p = sub.add_parser("manual"); p.add_argument("key"); p.add_argument("result", choices=["pass", "fail"]); p.add_argument("--note")
     p = sub.add_parser("schema"); p.add_argument("which", choices=["findings", "walkthrough"])
     a = ap.parse_args(argv)
     if a.cmd == "schema":
         print(json.dumps(FINDINGS_SCHEMA if a.which == "findings" else WALK_SCHEMA, indent=1))
+    elif a.cmd == "full-check-due":
+        reasons = full_check_due(a.maintenance)
+        print("full check required before this release: " + "; ".join(reasons) if reasons else
+              "no full check required before this release")
+        return 0 if reasons else 3
     elif a.cmd == "walkthrough-due":
         due = walkthrough_due()
         print("walkthrough due" if due else "no UI change since the last walkthrough")

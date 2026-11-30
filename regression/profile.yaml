@@ -41,6 +41,17 @@ stages:                     # standard names; the unit stage is run.py's own (on
     commands:
       - {key: crawl, run: "node regression/page/run.js --walkthrough"}   # out/walkthrough.json + walkthrough-checks.json
 
+# A release touching any of these (regexes over changed paths) needs a full check first (STANDARD.md 3.7):
+# sign-in, tokens and the failed-login pause; permissions and service authorization; diagnostics and redaction;
+# the MagicMirror socket, bridge and outbound requests; the Python installer; CI, release and privacy tooling.
+# Not material: the card's layout, the engines in core/, docs, tests, and the version/library pins
+# (dependency updates follow the maintenance rules).
+material_paths: ['^kia_client\.py$', '^kia_bridge\.py$', '^enroll\.py$', '^setup_python\.js$', '^node_helper\.js$',
+                 '^webhook\.js$', '^ha_source\.js$', '^exporter\.js$',
+                 '^custom_components/kia_access/(__init__|config_flow|account_poll|diagnostics|kia_client)\.py$',
+                 '^custom_components/kia_access/services\.yaml$', '^\.github/workflows/', '^\.github/scripts/',
+                 '^\.gitleaks\.toml$', '^\.gitignore$']
+
 walkthrough:
   ui_paths: ['^card/', '^custom_components/kia_access/frontend/', '^core/visuals\.js$', '^MMM-KiaAccess\.(js|css)$']
 

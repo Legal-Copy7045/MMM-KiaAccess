@@ -7,6 +7,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 To update: HACS → Kia Access → Update, then restart Home Assistant. MagicMirror:
 `cd ~/MagicMirror/modules/MMM-KiaAccess && git pull && npm install`, then restart MagicMirror.
 
+## [2.126.1] - 2026-11-30
+
+Nothing changes in how Kia Access works for you: this release brings the project up to the owner's project
+standard 1.5.3.
+
+### Changed
+
+- Before a release, the project now checks whether a full security and usability check is due (one is required when
+  the last was over a week ago, after 5 releases, for a major release, or when the release touches sign-in,
+  permissions, the MagicMirror connection or the build and release setup).
+- The shared build workflows are updated; the secret scan now stops with a clear error on an allowlist format it
+  would otherwise silently ignore.
+
 ## [2.126.0] - 2026-11-30
 
 Fixes from the first full security and usability check of Kia Access.
