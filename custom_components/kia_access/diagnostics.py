@@ -100,6 +100,19 @@ async def _versions(hass: HomeAssistant) -> dict[str, Any]:
     }
 
 
+def _meta_without_vins(meta) -> dict[str, Any]:
+    """The fetch meta without the fields that carry VINs as values or keys (key-based
+    redaction can't catch those): counts instead of the per-vehicle lists."""
+    out = dict(meta or {})
+    if "vehicleErrors" in out:
+        out["vehicleErrors"] = {"count": len(out.get("vehicleErrors") or {})}
+    if "emptyVehicles" in out:
+        out["emptyVehicles"] = {"count": len(out.get("emptyVehicles") or [])}
+    if out.get("warning"):
+        out["warning"] = "**REDACTED**"
+    return out
+
+
 def _iso(value) -> Any:
     return value.isoformat() if hasattr(value, "isoformat") else value
 
@@ -130,7 +143,7 @@ async def async_get_config_entry_diagnostics(
             # text into whatever's read that file.
             "options": async_redact_data(dict(entry.options), _REDACT),
         },
-        "meta": async_redact_data(dict(getattr(coordinator, "meta", {}) or {}), _REDACT),
+        "meta": async_redact_data(_meta_without_vins(getattr(coordinator, "meta", {})), _REDACT),
         "last_action": getattr(coordinator, "last_action", None),
         "climate_prefs": getattr(coordinator, "climate_prefs", None),
         "vehicle": async_redact_data(vehicle, _REDACT),

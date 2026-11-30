@@ -82,6 +82,34 @@ function resolvePython(configured) {
   return configured || process.env.PYTHON || "python3";
 }
 
+/** A configured pythonBin is only ever a Python interpreter: "python3", "python", "python3.13", a path whose
+ * file name is one of those (with .exe on Windows), or empty for the default. Anything else (another
+ * program) is refused -- the value arrives over MagicMirror's socket, which anything on the network that
+ * can reach the mirror can send to, so it must never be able to launch an arbitrary executable. */
+function safePythonBin(configured) {
+  if (configured == null || configured === "") return undefined;
+  const name = path.basename(String(configured));
+  if (/^python(\d+(\.\d+)*)?(\.exe)?$/i.test(name)) return String(configured);
+  Log.warn("[MMM-KiaAccess] ignoring pythonBin that isn't a Python interpreter; using the default");
+  return undefined;
+}
+
+/** A VIN for logs: only its last 4 characters ("…0001"), enough to tell cars apart. A Kia USA vehicle id
+ * (not a VIN, and needed in config.js) is shown as is. */
+function maskVin(vin) {
+  const v = String(vin || "").trim();
+  return /^[A-HJ-NPR-Z0-9]{17}$/i.test(v) ? "…" + v.slice(-4) : v;
+}
+
+/** Scheme and host of a URL, for logs -- a webhook URL often carries its secret in the path or query. */
+function urlOrigin(url) {
+  try {
+    return new URL(String(url)).origin;
+  } catch (e) {
+    return "(webhook)";
+  }
+}
+
 /** The hyundai_kia_connect_api version requirements.txt pins ("" if none). */
 function pinnedLibraryVersion() {
   try {
@@ -148,6 +176,14 @@ module.exports = NodeHelper.create({
     // can close from inside itself.
     this.trustedPythonBin = {};
     this.trustedWebhook = {};
+    // The Home Assistant source (url/token) is pinned once per process, and a
+    // webhook is only honoured for an account that has completed a real fetch
+    // (verifiedAccounts, filled in onPayload()) -- so a spoofed notification
+    // that simply names a NEW account can't pick a fresh pythonBin, webhook
+    // destination or Home Assistant URL either (pythonBin is also limited to
+    // Python interpreters, see safePythonBin(), and pinned per process).
+    this.trustedHa = {};
+    this.verifiedAccounts = new Set();
     // An instance field (defaulting to the real module-level CACHE_DIR)
     // rather than reading the module constant directly everywhere below --
     // lets a test point a helper instance at a throwaway temp directory
@@ -179,10 +215,24 @@ module.exports = NodeHelper.create({
   // mode -- no new id scheme needed.
   handleLastParked(msg) {
     const identifier = msg && msg.identifier;
-    if (!identifier) return;
-    const s = this.st(identifier);
-    s.lastParked = (msg.lastParked && typeof msg.lastParked === "object") ? msg.lastParked : null;
+    if (!identifier || typeof identifier !== "string") return;
+    // Only a vehicle this helper has actually fetched data for (anything
+    // else is a spoofed or stale identifier: it would create a new cache
+    // file per message), and only the anchor's own fields.
+    const known = this.state[identifier];
+    if (!known || !known.lastGood) return;
+    known.lastParked = this._cleanLastParked(msg.lastParked);
     this.persist(identifier);
+  },
+
+  // {lat, lon, odo} with finite numbers in range, or null.
+  _cleanLastParked(lp) {
+    if (!lp || typeof lp !== "object") return null;
+    const lat = Number(lp.lat);
+    const lon = Number(lp.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+    const odo = lp.odo == null || lp.odo === "" ? null : Number(lp.odo);
+    return { lat, lon, odo: Number.isFinite(odo) ? odo : null };
   },
 
   // ---- optional outbound webhook: one HTTP POST per edge-triggered event ----
@@ -201,6 +251,10 @@ module.exports = NodeHelper.create({
     // trustedPythonBin, using the account identity MMM-KiaAccess.js now
     // includes on every KIA_WEBHOOK notification.
     const acctKey = this.acctKeyFor(msg || {});
+    if (!this.verifiedAccounts.has(acctKey)) {
+      Log.warn("[MMM-KiaAccess] ignoring a webhook for an account with no successful fetch yet");
+      return;
+    }
     const requested = { url: hook.url, method: hook.method, headers: hook.headers };
     Object.assign(hook, this._pinAccountValue(this.trustedWebhook, acctKey, requested, "webhook"));
 
@@ -217,10 +271,10 @@ module.exports = NodeHelper.create({
       send()
         .then((code) => {
           if (code < 200 || code >= 300)
-            Log.warn(`[MMM-KiaAccess] webhook ${hook.url} -> HTTP ${code}`);
+            Log.warn(`[MMM-KiaAccess] webhook ${urlOrigin(hook.url)} -> HTTP ${code}`);
         })
         .catch((err) => {
-          Log.warn(`[MMM-KiaAccess] webhook ${hook.url} failed (${err.message}); retrying once`);
+          Log.warn(`[MMM-KiaAccess] webhook ${urlOrigin(hook.url)} failed (${err.message}); retrying once`);
           setTimeout(() => {
             send().catch((e) =>
               Log.error(`[MMM-KiaAccess] webhook retry failed: ${e.message}`)
@@ -488,7 +542,14 @@ module.exports = NodeHelper.create({
     // ---- alternative source: pull from a Home Assistant instance ----
     // (local read — not subject to the Kia request/hour cap)
     if (String(config.source || "kia").toLowerCase() === "homeassistant") {
-      const haCfg = config.homeassistant || {};
+      // pinned once per process (see start()): the first Home Assistant
+      // url/token wins; a later notification can't point the helper at
+      // another address (that would make it a port scanner for the network)
+      // (only the address and token: each module may still pick its own
+      // entity and mode, e.g. two cars from the same Home Assistant)
+      const haReq = config.homeassistant || {};
+      const haPin = this._pinAccountValue(this.trustedHa, "*", { url: haReq.url, token: haReq.token }, "homeassistant");
+      const haCfg = Object.assign({}, haReq, haPin);
       const mode = String(haCfg.mode || "push").toLowerCase();
 
       // push: a persistent WebSocket pushes changes as they happen. Each periodic
@@ -571,7 +632,7 @@ module.exports = NodeHelper.create({
     // needs a MagicMirror restart to take effect either way, so this only
     // costs the (already-required) restart, never a legitimate reconfigure.
     const pinnedPythonBin = this._pinAccountValue(
-      this.trustedPythonBin, acctKey, config.pythonBin, "pythonBin"
+      this.trustedPythonBin, "*", safePythonBin(config.pythonBin), "pythonBin"
     );
 
     // One bridge call fetches every configured vehicle at once
@@ -590,6 +651,9 @@ module.exports = NodeHelper.create({
       region: config.region || "USA",
       vin: rotating ? "" : config.vin || "",
       allVehicles: rotating,
+      // wake only the configured car(s): with no wakeVin(s) kia_client wakes
+      // just `vin`, and in rotate mode just the listed vehicles
+      wakeVins: rotating ? config.vehicles.map((v) => String((v && v.vin) || "")).filter(Boolean) : undefined,
       refresh: config.refresh !== false,
       geocode: config.geocode === true,
       // honour an explicit 0 (cache-only) — don't let `|| 45` clobber it
@@ -764,7 +828,7 @@ module.exports = NodeHelper.create({
         Log.warn("[MMM-KiaAccess] rotate mode: account returned " +
           result.vehicles.length + " vehicle(s) but none matched config.vehicles' vin: " +
           "values -- account has: " +
-          result.vehicles.map((v) => vehicleIdentity(v) || "(no VIN or id)").join(", ") +
+          result.vehicles.map((v) => maskVin(vehicleIdentity(v)) || "(no VIN or id)").join(", ") +
           ". For a Kia USA account, set vin: to the vehicle's own id shown here, not its literal VIN.");
       }
 
@@ -820,6 +884,7 @@ module.exports = NodeHelper.create({
   /** common success path: record history, cache, emit, publish. */
   onPayload(id, config, payload) {
     const s = this.st(id);
+    this.verifiedAccounts.add(this.acctKeyFor(config));
     const vehicle = payload.vehicle || {};
     payload._meta = Object.assign({ fetchedAt: new Date().toISOString(), failStreak: 0 }, payload._meta || {});
     if (payload._meta.warning) Log.warn("[MMM-KiaAccess] " + payload._meta.warning);

@@ -335,7 +335,7 @@ class KiaAccessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             self._job.update(user_input)
             try:
-                result = await self.hass.async_add_executor_job(self._try_login)
+                result = await self.hass.async_add_executor_job(self._try_login_here)
             except _NeedOtp:
                 return await self.async_step_otp()
             except Exception as err:  # noqa: BLE001
@@ -376,7 +376,7 @@ class KiaAccessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 self._job["password"] = user_input["password"]
             self._job[CONF_PIN] = user_input.get(CONF_PIN, self._job.get(CONF_PIN, ""))
             try:
-                result = await self.hass.async_add_executor_job(self._try_login)
+                result = await self.hass.async_add_executor_job(self._try_login_here)
             except _NeedOtp:
                 return await self.async_step_otp()
             except Exception as err:  # noqa: BLE001
@@ -408,7 +408,7 @@ class KiaAccessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             # login() auto-picks the sole vehicle). _finish_with_uid() sets
             # it once that's resolved, right before creating the entry.
             try:
-                result = await self.hass.async_add_executor_job(self._try_login)
+                result = await self.hass.async_add_executor_job(self._try_login_here)
             except _NeedOtp:
                 return await self.async_step_otp()
             except Exception as err:  # noqa: BLE001
@@ -532,6 +532,15 @@ class KiaAccessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return out
 
     # -- executor helpers ---------------------------------------------------
+    def _try_login_here(self):
+        """_try_login() with the failed-login state kept in HA's .storage
+        (async_setup sets the same folder; a first setup can run before it)."""
+        try:
+            kia_client.set_state_dir(self.hass.config.path(".storage"))
+        except AttributeError:  # a test double without hass.config
+            pass
+        return self._try_login()
+
     def _try_login(self) -> dict:
         from hyundai_kia_connect_api.ApiImpl import OTPRequest
         from hyundai_kia_connect_api.const import OTP_NOTIFY_TYPE

@@ -7,6 +7,45 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 To update: HACS → Kia Access → Update, then restart Home Assistant. MagicMirror:
 `cd ~/MagicMirror/modules/MMM-KiaAccess && git pull && npm install`, then restart MagicMirror.
 
+## [2.126.0] - 2026-11-30
+
+Fixes from the first full security and usability check of Kia Access.
+
+### Security
+
+- **MagicMirror: another device on your network can no longer make the mirror run a program of its choosing.**
+  The module only runs a Python interpreter, and the first one it's given stays fixed until MagicMirror restarts.
+  The webhook only sends for an account that has signed in successfully, and the Home Assistant address is fixed the
+  same way, so neither can be pointed somewhere else.
+- **The car's VIN no longer appears in a downloaded diagnostics file**, and logs show only its last 4 characters.
+  Webhook addresses in the mirror's logs are cut to the website's name, since they often contain their own secret.
+- **Your Kia login email is no longer visible in the status sensor's attributes**: the card now groups vehicles by a
+  short code made from it instead.
+- **Three services now check permissions** like the commands do: test alert, set charge cost and refresh calendar
+  destinations. A user who isn't allowed to control the car can't use them, and the check now refuses rather than
+  allows if it can't find the car's lock entity.
+- **Dependabot updates only merge after CI has passed on that exact change** (project standard 1.3.0).
+
+### Fixed
+
+- **Charger start and stop alerts no longer wake the car** when "Poll the car directly" is off, or during quiet hours
+  or the minimum wake interval. They read Kia's latest saved data instead.
+- **MagicMirror only wakes the car(s) it's set up for**, not every car on the Kia account.
+- **A network outage no longer starts the failed-login pause.** Only a real sign-in rejection counts, so polling
+  carries on as soon as the network is back.
+- Home Assistant now keeps its failed-login record in its own storage folder, not in the integration's folder.
+- MagicMirror only saves the "last parked" position for cars it has data for, and only the position itself.
+
+### Changed
+
+- **The card is easier to use on a phone.** Every button and control is at least 44 px to tap.
+- **One button per pair.** The card shows Lock or Unlock, Start or Stop charging, and Open or Close charge port to
+  match the car's current state. When the state is unknown or more than a day old, both show, every command asks
+  before sending, and a note at the top says why.
+- **Doors come first**, then Climate, Charging and Find the car.
+- The range map's toggle now reads "One way | Round trip".
+- The card keeps its colours and borders even with a theme that doesn't set them.
+
 ## [2.125.0] - 2026-11-27
 
 Nothing changes in how Kia Access works for you: this release changes how it's built, tested and released.

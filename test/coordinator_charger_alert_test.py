@@ -103,6 +103,10 @@ def make_coordinator(options=None, states=None, vehicle=None):
 
     c.async_request_refresh = _noop_refresh
     c.refresh_calls = 0
+    # "Poll the car directly" on and waking allowed: the charger edge may wake
+    # the car (tests that switch it off set these to False)
+    c._poll_car_directly = lambda: True
+    c._wake_allowed = lambda: True
     return c
 
 
@@ -146,7 +150,7 @@ def test_charger_start_fires_alert_and_opens_session():
         options={"charger_status_entity": "binary_sensor.charger", "charger_energy_entity": "sensor.charger_energy"},
         states=states,
         vehicle={
-            "model": "EV9", "VIN": "KNDC1", "name": "MelodEV",
+            "model": "EV9", "VIN": "KNDC1", "name": "DemoEV",
             "ev_battery_percentage": 68, "ev_charging_power": 9.3,
             "ev_estimated_current_charge_duration": 133,
         },
@@ -164,7 +168,7 @@ def test_charger_start_fires_alert_and_opens_session():
     assert data["active"] is True
     assert data["message"] == "Charging started"
     assert data["value"] == {
-        "pct": 68.0, "kw": 9.3, "etaMin": 133.0, "vehicleName": "MelodEV",
+        "pct": 68.0, "kw": 9.3, "etaMin": 133.0, "vehicleName": "DemoEV",
     }
     # forces a fresh vehicle poll before reading pct/kw/etaMin, so the alert
     # never reports leftovers from up to a scan_interval-old cached reading
@@ -172,6 +176,20 @@ def test_charger_start_fires_alert_and_opens_session():
     assert coord._force_next_refresh is True
     print("-- charger status on with no open session: fires charger_charging_started (with pct/kw/eta/name), opens session")
     print("-- charger start: forces a live vehicle poll before building the alert, not stale cached data")
+
+
+def test_charger_start_does_not_wake_when_polling_is_off():
+    """With "Poll the car directly" off (or in quiet hours / the wake
+    interval), a charger edge still refreshes, but from Kia's server cache:
+    it never forces a live wake of the car."""
+    for poll, allowed in ((False, True), (True, False)):
+        coord = make_coordinator()
+        coord._poll_car_directly = lambda p=poll: p
+        coord._wake_allowed = lambda a=allowed: a
+        _run(coord._async_charger_state_changed(_event(_FakeState("on"))))
+        assert coord.refresh_calls == 1, (poll, allowed)
+        assert coord._force_next_refresh is False, (poll, allowed)
+    print("-- charger start with polling off or waking not allowed: cache refresh only, no live wake")
 
 
 def test_charger_duplicate_on_does_not_refire():
@@ -332,7 +350,7 @@ def test_charger_stop_includes_pct_duration_and_vehicle_name():
             "price_per_kwh": 0.20,
         },
         states=states,
-        vehicle={"model": "EV9", "name": "MelodEV", "ev_battery_percentage": 100},
+        vehicle={"model": "EV9", "name": "DemoEV", "ev_battery_percentage": 100},
     )
     _run(coord._async_charger_state_changed(_event(_FakeState("on"))))
     states.set("sensor.charger_energy", "12")
@@ -340,7 +358,7 @@ def test_charger_stop_includes_pct_duration_and_vehicle_name():
 
     value = coord.hass.bus.fired[1][1]["value"]
     assert value["pct"] == 100.0
-    assert value["vehicleName"] == "MelodEV"
+    assert value["vehicleName"] == "DemoEV"
     assert value["durationMin"] is not None and value["durationMin"] >= 0
     assert value["chargingStoppedAt"] is not None
     print("-- charger stop: pct/duration/vehicle name/chargingStoppedAt included")
@@ -494,6 +512,7 @@ def test_charger_energy_survives_a_mid_session_counter_reset():
 ALL_TESTS = [
     test_charger_is_charging_normalizes_common_states,
     test_charger_start_fires_alert_and_opens_session,
+    test_charger_start_does_not_wake_when_polling_is_off,
     test_charger_duplicate_on_does_not_refire,
     test_charger_start_settle_delay_skips_alert_if_session_changed_during_sleep,
     test_charger_unknown_state_ignored,

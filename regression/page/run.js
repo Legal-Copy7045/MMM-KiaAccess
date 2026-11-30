@@ -43,7 +43,8 @@ function hassFor(fixture) {
     account: "USA:KIA:demo@example.invalid", location_latitude: 40.71, location_longitude: -111.75 };
   for (const [k, v] of Object.entries(fx.flat || {})) attrs[k.replace(/^vehicle\./, "")] = v;
   const states = {
-    "sensor.demo_ev9_status": { entity_id: "sensor.demo_ev9_status", state: "2026-11-27T10:00:00+00:00", attributes: attrs },
+    // reported an hour ago: recent enough that the card trusts the state shown
+    "sensor.demo_ev9_status": { entity_id: "sensor.demo_ev9_status", state: new Date(Date.now() - 3600e3).toISOString(), attributes: attrs },
     "zone.home": { entity_id: "zone.home", state: "0", attributes: { friendly_name: "Home", latitude: 40.713, longitude: -111.755, radius: 100 } },
     "zone.work": { entity_id: "zone.work", state: "0", attributes: { friendly_name: "Work", latitude: 40.44, longitude: -111.99, radius: 100 } }
   };
@@ -65,7 +66,9 @@ async function routeAll(page) {
       }
       return route.fulfill({ status: 404, body: "" });
     }
-    if (url.startsWith(ORIGIN + "/")) return route.fulfill({ contentType: "text/html", body: "<!doctype html><html><body></body></html>" });
+    // the same viewport tag Home Assistant's own pages set (without it a phone lays the page out 980 px wide)
+    if (url.startsWith(ORIGIN + "/")) return route.fulfill({ contentType: "text/html",
+      body: "<!doctype html><html><head><meta name='viewport' content='width=device-width, initial-scale=1'></head><body></body></html>" });
     if (url.startsWith("file://")) return route.continue();
     if (/\.(png|jpe?g)(\?|$)/.test(url)) return route.fulfill({ contentType: "image/png", body: PNG_1x1 });
     return route.fulfill({ status: 204, body: "" });  // nothing goes to the internet
@@ -102,9 +105,14 @@ async function measure(page, phone) {
     const inMap = (n) => !!(n.closest && n.closest(".leaflet-pane, .leaflet-tile-container"));
     const wide = all.filter((n) => { const r = n.getBoundingClientRect(); return visible(r) && r.right > vw + 1 && !inMap(n); })
       .map((n) => n.tagName.toLowerCase() + (n.className && typeof n.className === "string" ? "." + n.className.split(" ")[0] : ""));
-    const taps = phone ? all.filter((n) => n.matches("button, a[href], [role=button], select, input")).filter((n) => {
-      const r = n.getBoundingClientRect(); return visible(r) && (r.width < 44 || r.height < 44);
-    }).map((n) => (n.textContent || n.getAttribute("aria-label") || n.tagName).trim().slice(0, 30)) : [];
+    // a checkbox inside a <label> is tapped through its label; the map's
+    // attribution link is credits text, not a control
+    const target = (n) => (n.matches("input") && n.closest("label")) || n;
+    const taps = phone ? all.filter((n) => n.matches("button, a[href], [role=button], select, input"))
+      .filter((n) => !n.closest(".leaflet-control-attribution"))
+      .filter((n) => {
+        const r = target(n).getBoundingClientRect(); return visible(r) && (r.width < 44 || r.height < 44);
+      }).map((n) => (n.textContent || n.getAttribute("aria-label") || n.tagName).trim().slice(0, 30)) : [];
     const card = all.find((n) => n.tagName === "HA-CARD");
     return {
       sideways: document.documentElement.scrollWidth > vw + 1,
