@@ -7,6 +7,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 To update: HACS → Kia Access → Update, then restart Home Assistant. MagicMirror:
 `cd ~/MagicMirror/modules/MMM-KiaAccess && git pull && npm install`, then restart MagicMirror.
 
+## [2.126.2] - 2026-11-30
+
+Maintenance release: the Kia/Hyundai library moves to 5.4.4 (the version kia_uvo 4.2.1 uses).
+
+### Fixed
+
+- **Europe: an unrecognised distance unit no longer breaks the whole update.** The odometer, driving range or fuel
+  range now just shows as unknown until the next reading (hyundai_kia_connect_api 5.4.3).
+- **Europe, Hyundai: the plug sensor reads "unplugged" again on cars that leave out the charging state**, such as the
+  IONIQ 5 (hyundai_kia_connect_api 5.4.4).
+- **US Hyundai: a rejected sign-in is now reported as a sign-in failure**, and trip summaries keep working when a trip
+  has no distance (hyundai_kia_connect_api 5.4.4).
+
+### Security
+
+- **The library no longer writes sign-in headers, PINs or tokens to the Home Assistant log** when sending commands
+  in the US, Canada and China (hyundai_kia_connect_api 5.4.4).
+
 ## [2.126.1] - 2026-11-30
 
 Fixes from a second full security check, run on 2.126.0's changes before this release.
