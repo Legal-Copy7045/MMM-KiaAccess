@@ -39,7 +39,7 @@ try:
 except ImportError:  # pragma: no cover
     sys.exit("PyYAML is needed: pip install pyyaml")
 
-KIT_VERSION = "1.4.0"
+KIT_VERSION = "1.5.4"
 HERE = Path(__file__).resolve().parent          # regression/
 ROOT = HERE.parent
 OUT = HERE / "out"
@@ -331,9 +331,14 @@ def last_commit(path: Path, header: str) -> str:
 def add_row(path: Path, header: str, title: str, row: list[str]) -> None:
     text = path.read_text(encoding="utf-8") if path.is_file() else f"# {title}\n"
     line = "| " + " | ".join(row) + " |"
-    if any(r[1] == row[1] and r[0][:10] == row[0][:10] for r in runs_rows(path, header)):
+    same = [r for r in runs_rows(path, header) if r[1] == row[1] and r[0][:10] == row[0][:10]]
+    is_full = lambda cells: any("full check" in c for c in cells)  # noqa: E731
+    if same and (is_full(same[0]) or not is_full(row)):
         print(f"{path.name} already has a row for {row[1]} today; not adding another")
         return
+    if same:  # a full check replaces the plain row for the same commit and day, so full-check-due sees it
+        old = "| " + " | ".join(same[0]) + " |"
+        text = text.replace(old + "\n", "", 1)
     if header in text:
         lines = text.splitlines()
         i = lines.index(header) + 2

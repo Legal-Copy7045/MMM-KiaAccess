@@ -30,7 +30,7 @@ Fixes from a second full security check, run on 2.126.0's changes before this re
 ### Changed
 
 - The climate panel's button now reads "Stop climate".
-- The project follows the owner's project standard 1.5.3: before a release it checks whether a full security and
+- The project follows the owner's project standard 1.5.4: before a release it checks whether a full security and
   usability check is due (as it was for this one), and the shared build workflows are updated.
 
 ## [2.126.0] - 2026-11-30
