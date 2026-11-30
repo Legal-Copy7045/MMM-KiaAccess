@@ -35,3 +35,7 @@
   claim: The public repository holds no personal details or credentials (privacy guard on every ready pull request, private terms on main).
   where: [CLAUDE.md]
   code: [".github/scripts/privacy_guard.py", ".github/workflows/ci.yml"]
+- id: CLM-010
+  claim: A device that can reach MagicMirror's socket can't make the module run another program, send its webhook or Home Assistant requests somewhere else, or write cache files for cars it hasn't fetched.
+  where: [CHANGELOG.md]
+  code: ["node_helper.js", "webhook.js", "ha_source.js", "MMM-KiaAccess.js"]
