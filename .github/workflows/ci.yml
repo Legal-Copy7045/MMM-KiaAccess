@@ -63,7 +63,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
       # No package-lock.json: MagicMirror runs `npm install` in the module folder itself, and the module ships no
@@ -130,19 +130,19 @@ jobs:
   privacy:
     needs: changes
     if: github.event_name != 'push'
-    uses: Legal-Copy7045/project-standards/.github/workflows/privacy.yml@8cbcd7a4e35485839edd17dc12e559e26aa0d99e # v1.5.4
+    uses: Legal-Copy7045/project-standards/.github/workflows/privacy.yml@d2ada1f4745f195b30e8f7fd909f38f654f0a255 # v1.6.2
 
   privacy-denylist:
     needs: changes
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref_name == 'main')
-    uses: Legal-Copy7045/project-standards/.github/workflows/privacy.yml@8cbcd7a4e35485839edd17dc12e559e26aa0d99e # v1.5.4
+    uses: Legal-Copy7045/project-standards/.github/workflows/privacy.yml@d2ada1f4745f195b30e8f7fd909f38f654f0a255 # v1.6.2
     with: {denylist: true}
     secrets: inherit
 
   secrets:
     needs: changes
     if: github.event_name != 'push'
-    uses: Legal-Copy7045/project-standards/.github/workflows/gitleaks.yml@8cbcd7a4e35485839edd17dc12e559e26aa0d99e # v1.5.4
+    uses: Legal-Copy7045/project-standards/.github/workflows/gitleaks.yml@d2ada1f4745f195b30e8f7fd909f38f654f0a255 # v1.6.2
     with: {full-history: "${{ needs.changes.outputs.full == 'true' }}"}
 
   # ---------------------------------------------------------------- slow groups (only when their files changed)
@@ -186,7 +186,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -213,7 +213,7 @@ jobs:
     if: needs.changes.outputs.release == 'true'
     permissions:
       contents: write
-    uses: Legal-Copy7045/project-standards/.github/workflows/release.yml@8cbcd7a4e35485839edd17dc12e559e26aa0d99e # v1.5.4
+    uses: Legal-Copy7045/project-standards/.github/workflows/release.yml@d2ada1f4745f195b30e8f7fd909f38f654f0a255 # v1.6.2
     with:
       title: "Kia Access"
 
