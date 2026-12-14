@@ -24,6 +24,7 @@ import time
 
 from . import kia_client
 from .const import CONF_BRAND, CONF_REGION, DOMAIN
+from .push import AccountPush
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -96,6 +97,12 @@ class AccountPoller:
         # the SAME failure instead of generating a fresh one.
         self._last_error: Exception | None = None
         self._last_error_at: float = 0.0
+        # live (push) updates for Europe (CCI) cars -- see push.py
+        self.push = AccountPush(hass, self)
+
+    @property
+    def last_fetched_at(self) -> float:
+        return self._last_fetched_at
 
     async def async_fetch(self, job: dict) -> dict:
         """job's own "vin"/"allVehicles" are ignored -- always fetches every
@@ -136,6 +143,8 @@ class AccountPoller:
             self._last_payload = payload
             self._last_fetched_at = time.time()
             self._last_error = None
+            # the push connection uses the token this fetch just used/renewed
+            self.push.set_token((payload.get("meta") or {}).get("token") or job.get("token"))
             return payload
 
 

@@ -88,8 +88,13 @@ function resolvePython(configured) {
  * can reach the mirror can send to, so it must never be able to launch an arbitrary executable. */
 function safePythonBin(configured) {
   if (configured == null || configured === "") return undefined;
-  const name = path.basename(String(configured));
-  if (/^python(\d+(\.\d+)*)?(\.exe)?$/i.test(name)) return String(configured);
+  const value = String(configured);
+  const name = path.basename(value);
+  // a bare name (found on PATH) or an absolute local path -- never a
+  // relative path or a network share (\\server\share or //server/share)
+  const bare = value === name && !/[\\/]/.test(value);
+  const local = path.isAbsolute(value) && !/^[\\/]{2}/.test(value);
+  if ((bare || local) && /^python(\d+(\.\d+)*)?(\.exe)?$/i.test(name)) return value;
   Log.warn("[MMM-KiaAccess] ignoring pythonBin that isn't a Python interpreter; using the default");
   return undefined;
 }
@@ -184,6 +189,10 @@ module.exports = NodeHelper.create({
     // Python interpreters, see safePythonBin(), and pinned per process).
     this.trustedHa = {};
     this.trustedSource = {};
+    // MQTT and exporter (InfluxDB/Prometheus) settings: pinned once per
+    // process from the first account whose fetch succeeds, like the webhook,
+    // and used only for verified accounts (see _outputsFor()).
+    this.trustedOutputs = {};
     this.verifiedAccounts = new Set();
     // An instance field (defaulting to the real module-level CACHE_DIR)
     // rather than reading the module constant directly everywhere below --
@@ -298,6 +307,9 @@ module.exports = NodeHelper.create({
   _markVerified(config) {
     const acctKey = this.acctKeyFor(config);
     this.verifiedAccounts.add(acctKey);
+    this._pinAccountValue(this.trustedOutputs, "*",
+      { mqtt: (config && config.mqtt) || null, exporter: (config && config.exporter) || null },
+      "mqtt/exporter");
     const hook = config && config.webhook;
     if (hook && hook.url && !Object.prototype.hasOwnProperty.call(this.trustedWebhook, acctKey)) {
       // The destination itself is pinned once per process (like pythonBin
@@ -314,6 +326,17 @@ module.exports = NodeHelper.create({
       if (!first) this.trustedWebhook["*"] = pinned;
       this.trustedWebhook[acctKey] = first || pinned;
     }
+  },
+
+  // The MQTT and exporter settings to use for this config: the pinned ones,
+  // and only once its account has completed a real fetch. A spoofed
+  // KIA_FETCH can't point either at a broker or database of its choosing.
+  _outputsFor(config) {
+    const pinned = this.trustedOutputs["*"];
+    if (!pinned || !this.verifiedAccounts.has(this.acctKeyFor(config || {}))) {
+      return Object.assign({}, config, { mqtt: null, exporter: null });
+    }
+    return Object.assign({}, config, { mqtt: pinned.mqtt, exporter: pinned.exporter });
   },
 
   identifierFor(config) {
@@ -699,7 +722,7 @@ module.exports = NodeHelper.create({
       // wake only the configured car(s): with no wakeVin(s) kia_client wakes
       // just `vin`, and in rotate mode just the listed vehicles
       wakeVins: rotating ? config.vehicles.map((v) => String((v && v.vin) || "")).filter(Boolean) : undefined,
-      refresh: config.refresh !== false,
+      refresh: config.refresh === true, // waking the car is opt-in
       geocode: config.geocode === true,
       // honour an explicit 0 (cache-only) — don't let `|| 45` clobber it
       forceRefreshTimeout:
@@ -1103,8 +1126,9 @@ module.exports = NodeHelper.create({
     if (dataChanged || histChanged || sessChanged || rangeReachChanged) this.persist(id);
 
     this.emitData(id, config, payload);
-    this.publishMqtt(config, payload);
-    this.runExporters(config, payload);
+    const outputs = this._outputsFor(config);
+    this.publishMqtt(outputs, payload);
+    this.runExporters(outputs, payload);
     this.maybeRangeMap(id, config, payload);
   },
 
@@ -1457,6 +1481,7 @@ module.exports = NodeHelper.create({
   },
 
   _retireVehicle(config, vin) {
+    config = this._outputsFor(config);
     const m = config && config.mqtt;
     if (m && m.enabled !== false && m.url) {
       const client = this.mqttClient(m);

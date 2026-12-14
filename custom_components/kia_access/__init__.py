@@ -15,6 +15,7 @@ import voluptuous as vol
 from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError, Unauthorized
 import homeassistant.helpers.config_validation as cv
@@ -244,11 +245,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         account_poller.refcount -= 1
         if account_poller.refcount <= 0:
             hass.data.get(_ACCOUNTS_KEY, {}).pop(account_poller.account_hash, None)
+            # the first refresh may already have opened live updates
+            await account_poller.push.async_stop()
         hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
         raise
 
     _register_services(hass)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+
+    async def _stop_push(_event) -> None:
+        await account_poller.push.async_stop()
+
+    entry.async_on_unload(
+        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _stop_push))
 
     # Calendar destinations + drive-time routing on their own 1-min timer,
     # independent of the (often much longer, battery-friendly) vehicle
@@ -434,6 +443,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # last-fetch cache) sitting in hass.data forever
         poller = getattr(coordinator, "account_poller", None)
         if poller is not None:
+            # a reload (options changed) or removal: close the live-update
+            # connection; the next successful fetch reopens it if wanted
+            await poller.push.async_stop()
             poller.refcount -= 1
             if poller.refcount <= 0:
                 hass.data.get(_ACCOUNTS_KEY, {}).pop(poller.account_hash, None)

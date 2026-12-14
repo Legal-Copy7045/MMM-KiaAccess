@@ -603,7 +603,9 @@ def _save_token(token_file, vm, enrolled_at, account_hash=None):
     # sibling .tmp file first and only replacing the real file with an
     # atomic os.replace() means the real file is always either the old
     # complete token or the new complete one, never a partial write.
-    tmp = token_file + ".tmp"
+    # A per-process name, so two bridges for the same account (two module
+    # blocks, one per car) can't truncate or rename each other's file.
+    tmp = f"{token_file}.{os.getpid()}.{os.urandom(4).hex()}.tmp"
     try:
         tok = vm.token.to_dict()
         tok["enrolled_at"] = enrolled_at or datetime.datetime.now(
@@ -619,7 +621,7 @@ def _save_token(token_file, vm, enrolled_at, account_hash=None):
         # latter briefly leaves the refresh token world/group-readable
         # (whatever the umask allows) between the write and the chmod call --
         # a real window on every token rotation, not just at enrollment.
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             json.dump(tok, fh, indent=2, default=str)
         os.chmod(tmp, stat.S_IRUSR | stat.S_IWUSR)
@@ -1058,6 +1060,91 @@ def fetch(job, token_file=None):
 # ---------------------------------------------------------------------------
 # control path
 # ---------------------------------------------------------------------------
+# --- Live (push) updates: Europe CCI only -------------------------------
+#
+# The library keeps an MQTT connection open and calls back when a car
+# reports new status; the caller then reads Kia's server cache (no wake-up),
+# which the car has just updated. The push manager never refreshes the
+# sign-in token itself: the regular fetches own that (and save it), and
+# hand each new token over with set_push_token(), so there is only ever one
+# token lineage. If the token runs out between fetches, the library's
+# reconnect loop backs off and retries until the next fetch renews it.
+
+PUSH_REGIONS = {9}  # hyundai_kia_connect_api's "Europe (CCI/GSPA)"
+
+
+def push_supported(job):
+    return REGION_INT.get(str(job.get("region", "USA")).strip().upper()) in PUSH_REGIONS
+
+
+def start_push(job, on_status, on_connection=None):
+    """Open the push connection for every car on the account. Returns the
+    manager to pass to set_push_token() / stop_push(), or None when push
+    isn't available (another region, no saved token, sign-in paused, or the
+    account refuses push). on_status(vehicle_id, topic) and
+    on_connection(connected) are called from the library's own thread."""
+    if not push_supported(job):
+        return None
+    try:
+        from hyundai_kia_connect_api import VehicleManager
+        from hyundai_kia_connect_api.Token import Token
+    except Exception:  # noqa: BLE001
+        return None
+    token, _ = _load_token(None, Token, job.get("token"))
+    if token is None:
+        return None
+    if _cooldown_remaining_sec(_state_for_attempt(_auth_state_file(job), job)) > 0:
+        return None
+    region, brand = _region_brand(job)
+    vm = VehicleManager(region=region, brand=brand, username=job["username"],
+                        password=job["password"], pin=str(job.get("pin", "")),
+                        token=token)
+    # one token lineage: the push side never refreshes or logs in itself
+    vm.check_and_refresh_token = lambda: False
+    vm.set_push_status_callback(on_status)
+    vm.set_push_connection_change_callback(on_connection)
+    vm.initialize_vehicles()
+    started = False
+    for vehicle_id in list(vm.vehicles):
+        try:
+            started = bool(vm.start_push(vehicle_id)) or started
+        except NotImplementedError:
+            break
+    if not started:
+        stop_push(vm)
+        return None
+    return vm
+
+
+def set_push_token(vm, token):
+    """Hand the push manager the token the latest fetch used (a dict)."""
+    if vm is None or not isinstance(token, dict) or not token:
+        return
+    try:
+        from hyundai_kia_connect_api.Token import Token
+        vm.token = Token.from_dict(token)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def stop_push(vm):
+    if vm is None:
+        return
+    try:
+        vm.set_push_status_callback(None)
+        vm.set_push_connection_change_callback(None)
+        vm.stop_push()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def push_connected(vm):
+    try:
+        return bool(vm is not None and vm.is_push_connected)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def run_command(job, token_file=None):
     name = job.get("command")
     spec = next((c for c in load_commands() if c["key"] == name), None)
@@ -1200,7 +1287,10 @@ def run_command(job, token_file=None):
         elif call == "windows":
             action_id = method(vehicle_id, _window_options(opts))
         elif call == "schedule":
-            action_id = method(vehicle_id, _schedule_options(_option, opt_specs))
+            req = _schedule_options(_option, opt_specs)
+            if REGION_INT.get(str(job.get("region", "USA")).strip().upper()) == 2:
+                _check_canada_schedule(req, selected[0])
+            action_id = method(vehicle_id, req)
         elif call == "poi":
             action_id = method(vehicle_id, [_build_poi(opts)])
         else:
@@ -1329,6 +1419,27 @@ def _schedule_options(option, opt_specs):
             req.charging_enabled = True
             req.off_peak_charge_only_enabled = False
     return req
+
+
+def _check_canada_schedule(req, vehicle):
+    """Canadian cars take only the charge window (KiaUvoApiCA's reschargeset):
+    on/off, off-peak only or not, start and end. Say so plainly instead of
+    letting the library raise NotImplementedError or an AssertionError."""
+    if (req.first_departure is not None or req.second_departure is not None
+            or any(getattr(req, k, None) is not None
+                   for k in ("climate_enabled", "temperature", "defrost"))):
+        raise ClientError(
+            "Canadian cars only take a charge window (charging on/off, off-peak "
+            "only, start and end time); departure and climate schedules aren't "
+            "available there")
+    if req.charging_enabled is None and req.off_peak_charge_only_enabled is None \
+            and req.off_peak_start_time is None and req.off_peak_end_time is None:
+        raise ClientError("set at least one charge-window option")
+    for key in ("off_peak_start_time", "off_peak_end_time"):
+        if getattr(req, key, None) is None and getattr(vehicle, f"ev_{key}", None) is None:
+            raise ClientError(
+                f"the car hasn't reported its charge window yet: set {key} "
+                "as well (or refresh the car first)")
 
 
 def _geocode(address):

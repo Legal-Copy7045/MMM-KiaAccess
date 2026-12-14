@@ -52,7 +52,7 @@ Module.register("MMM-KiaAccess", {
     retryInterval: 5 * 60 * 1000, // base delay between retries after a failure
     backoffMax: 8, // cap the exponential backoff at retryInterval * this
     maxRequestsPerHour: 0, // 0 = no cap. Protects the Kia account from lock-outs.
-    refresh: true, // true = ask the car for live data, false = Kia's cached copy
+    refresh: false, // false = Kia's cached copy (no battery cost); true = wake the car for live data
     geocode: false, // true = resolve vehicle.geocode to a street address (OpenStreetMap)
     historyDays: 60, // rolling SoC / 12V history kept on disk (sparkline + drain alert)
     historyMinIntervalMinutes: 30, // don't record history samples closer than this

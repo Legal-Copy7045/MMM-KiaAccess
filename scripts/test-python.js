@@ -36,7 +36,8 @@ const CORE_TESTS = [
   "test/trips_test.py",
   "test/analytics_test.py",
   "test/account_poll_test.py",
-  "test/fetch_wake_test.py"
+  "test/fetch_wake_test.py",
+  "test/push_test.py"
 ];
 
 // mirrors ci.yml's "hass" job -- each of these imports the real

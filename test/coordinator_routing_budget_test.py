@@ -27,9 +27,9 @@ from fake_ha import FakeStore as _FakeStore  # noqa: E402
 HOME = (40.753248, -111.810296)
 ZONES = {
     "zone.home": ("Home", HOME[0], HOME[1], 100),
-    "zone.nana_s": ("Nana's", 40.52, -111.95, 100),
+    "zone.jordan_s": ("Jordan's", 40.52, -111.95, 100),
     "zone.dolleen": ("Dolleen", 40.53, -111.93, 100),
-    "zone.the_parking_spot": ("The Parking Spot", 40.49, -112.24, 100),
+    "zone.lakeview_garage": ("Lakeview Garage", 40.49, -112.24, 100),
 }
 
 
@@ -72,8 +72,8 @@ def make(options, at=HOME):
                  "ev_driving_range": 420, "ev_battery_percentage": 90}
     c._static_pois = []
     c._cal_pois = [
-        {"name": "Lion King", "lat": 40.4431, "lon": -111.9996, "when": "2026-09-26T19:30"},
-        {"name": "6th & Penn Garage", "lat": 40.4426, "lon": -112.0024,
+        {"name": "Hillcrest Theatre", "lat": 40.4431, "lon": -111.9996, "when": "2026-09-26T19:30"},
+        {"name": "1st & Elm Garage", "lat": 40.4426, "lon": -112.0024,
          "when": "2026-09-26T18:00"},
     ]
     c._route_out = {}
@@ -105,7 +105,7 @@ async def _no_sleep(_s):
 coord_mod.asyncio.sleep = _no_sleep
 
 TOMTOM = {"drive_time_provider": "tomtom", "routing_api_key": "K",
-          "zone_entities": "zone.nana_s\nzone.the_parking_spot",
+          "zone_entities": "zone.jordan_s\nzone.lakeview_garage",
           # same interval day and night so the test doesn't depend on the clock
           "drive_time_interval_min": 15, "drive_time_night_interval_min": 15}
 
@@ -130,7 +130,7 @@ async def main():
 
     # the overlay marks exactly those rows as routed
     rows = {p["name"]: p for p in c.range_reach["pois"]}
-    assert rows["Nana's"]["routed"] and rows["Lion King"]["routed"]
+    assert rows["Jordan's"]["routed"] and rows["Hillcrest Theatre"]["routed"]
     assert not rows["Dolleen"].get("routed")
     assert not rows["Home"].get("routed")
 
@@ -155,7 +155,7 @@ async def main():
     await c._refresh_drive_times()
     assert len(c.calls) == 12, c.calls
     rows = {p["name"]: p for p in c.range_reach["pois"]}
-    assert rows["Nana's"]["routed"]
+    assert rows["Jordan's"]["routed"]
 
     # ---- 403 (TomTom out of credits): no retry, stop the pass, pause ----
     c = make(TOMTOM)

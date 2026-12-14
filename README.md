@@ -74,15 +74,23 @@ with your HA URL + token. No Kia credentials, no OTP, no Python needed.
 ### Fresh readings vs. the 12V battery
 
 The app can either **wake the car** for live data, or read the **cached values
-Kia / Hyundai already hold** (default — which costs the car nothing in battery
-power). Repeatedly waking a parked car flattens its 12V battery in the cold, so
-cached reads are the safe default. If the live wake-up is selected, it is
+Kia / Hyundai already hold** (which costs the car nothing in battery power).
+Repeatedly waking a parked car flattens its 12V battery in the cold, so cached
+reads are the default everywhere. If the live wake-up is selected, it is
 time-boxed and falls back to the cache.
 - **HA** — *Configure → Poll the car directly*: off (default) = cache only.
   When it's on, *Minimum time between wake-ups* (e.g. 1440 = once a day) and
   *Quiet hours* (e.g. 22 → 7) limit when a scheduled poll may wake the car;
   the polls in between read the cache. *Refresh now* always wakes it.
-- **MagicMirror mode B** — `refresh: false` = cache. Mode C leaves this to HA.
+- **HA, Europe `EU-CCI` cars: live updates** (on by default) — the integration
+  keeps one connection per account open, and when the car reports something new
+  (locked, door opened, charging stopped) it reads the cached values within
+  about a minute instead of waiting for the next poll. It never wakes the car.
+  `binary_sensor.<v>_live_updates_connected` shows whether the connection is
+  up. Turn it off under *Configure → Advanced polling → Live updates*. Other
+  regions don't offer this, so they poll as before.
+- **MagicMirror mode B** — `refresh: false` (the default) = cache; set
+  `refresh: true` to wake the car on each poll. Mode C leaves this to HA.
 
 ---
 
@@ -646,7 +654,7 @@ cache when the data actually changed, so a fast rate costs almost nothing.
     // --- polling ---
     updateInterval: 30 * 60 * 1000,  // 30 min (mode C default: 5 min / push)
     retryInterval: 5 * 60 * 1000,
-    refresh: true,           // true = poll the car; false = Kia's cached copy
+    refresh: false,          // false = Kia's cached copy; true = wake the car
     units: "imperial",       // imperial | metric
 
     // --- which attributes to show ([] = show everything) ---
@@ -751,7 +759,7 @@ depends on its brand, region and powertrain):
 | `fetchTimeout` | `90` | Seconds before the bridge process is killed |
 | `updateInterval` | `1800000` | ms between fetches. **Mode C** default: `300000` (push — fallback poll) or `30000` (poll) |
 | `retryInterval` | `300000` | ms before retrying after an error (**mode C** default: `30000`) |
-| `refresh` | `true` | `true` wakes the car; `false` uses Kia's server cache (no battery cost). Use `false` for a **brand-new car that hasn't synced yet** |
+| `refresh` | `false` | `false` uses Kia's server cache (no battery cost); `true` wakes the car on every poll. Keep `false` for a **brand-new car that hasn't synced yet** |
 | `forceRefreshTimeout` | `45` | seconds to wait for the `refresh: true` wake-up before falling back to Kia's cached copy for that poll. `0` = never wake the car (same as `refresh: false`) |
 | `backoffMax` | `8` | cap the post-failure exponential backoff at `retryInterval × this` |
 | `maxRequestsPerHour` | `0` | `0` = no cap; otherwise pause fetches once the cap is hit (protects the account) |
@@ -1629,7 +1637,11 @@ action:
 `hyundai_kia_connect_api` implements these only for its European-style API, so
 they're offered for vehicles in those regions. A USA or Canada car gets no
 buttons for them, and the services return a clear "not available for USA
-vehicles" error.
+vehicles" error. The one exception is the charge window: a Canadian EV takes
+`set_off_peak_charging` and the charging fields of
+`schedule_charging_and_climate` (charging on/off, off-peak only, start and end
+time). Departure and climate schedules aren't available in Canada, and if the
+car hasn't reported its window yet, give both times.
 
 | Service / button | What it does |
 |---|---|

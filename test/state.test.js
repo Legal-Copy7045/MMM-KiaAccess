@@ -140,4 +140,13 @@ assert.strictEqual(buildState({}, {}).rangeKm, null, "no range data at all -> nu
   assert.strictEqual(a.movedWhileParkedKm, 0, "driven: re-anchored, no tow alert");
 }
 
+// a (0,0) or out-of-range position is a missing GPS fix, not a place
+{
+  assert.strictEqual(buildState({ "vehicle.location_latitude": 0, "vehicle.location_longitude": 0 }, {}).locationLat, null);
+  assert.strictEqual(buildState({ "vehicle.location_latitude": 95, "vehicle.location_longitude": 10 }, {}).locationLon, null);
+  const ok = buildState({ "vehicle.location_latitude": 12.5, "vehicle.location_longitude": -30.25 }, {});
+  assert.strictEqual(ok.locationLat, 12.5);
+  assert.strictEqual(ok.locationLon, -30.25);
+}
+
 console.log("all state tests passed");

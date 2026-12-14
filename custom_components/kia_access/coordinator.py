@@ -108,6 +108,7 @@ QUICK_RETRY_SECONDS = 60
 V12_HISTORY_HOURS = 48
 
 from .vehicle_state import build_state, to_bool, track_alert_timers
+from .push import push_wanted
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -1547,6 +1548,12 @@ class KiaAccessCoordinator(DataUpdateCoordinator):
                 await self._update_sessions()
                 await self._update_trips()
                 await self._update_energy_log()
+                # live updates (Europe CCI): started once, after a fetch has
+                # proved the sign-in works; retried at the next fetch if it fails
+                push = self.account_poller.push
+                if push_wanted(self.entry) and not push.running and kia_client.push_supported(job):
+                    self.hass.async_create_task(push.async_ensure_started(
+                        {**job, "token": self.entry.data.get(CONF_TOKEN)}))
 
             await self._refresh_calendar_and_routes()
 

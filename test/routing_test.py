@@ -156,4 +156,10 @@ _req = R.matrix_request("geoapify", {"lat": 40, "lon": -75},
 import json as _j  # noqa: E402
 assert len(_j.loads(_req["body"])["targets"]) == 2, "the invalid target is dropped"
 
+# API keys are URL-encoded, as core/routing.js does (a stray & or space can't add parameters)
+_enc = R.matrix_request("geoapify", origin, targets, "a&b c")
+assert _enc["url"].endswith("apiKey=a%26b%20c"), _enc["url"]
+_enc = R.geocode_request("tomtom", "Lakeview", "k#1")
+assert "key=k%231" in _enc["url"], _enc["url"]
+
 print("all routing tests passed")

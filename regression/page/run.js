@@ -81,10 +81,12 @@ async function routeAll(page) {
 
 async function mountCard(page, p) {
   await page.goto(ORIGIN + "/");
-  // Home Assistant's ha-icon only exists inside HA: a 16 px stand-in keeps the buttons' real width
+  // Home Assistant's ha-icon (Material Design Icons) only exists inside HA: a 16 px outline circle keeps
+  // the buttons' real width; the reviewers are told it stands in for the real icon (profile.yaml)
   await page.evaluate(() => customElements.define("ha-icon", class extends HTMLElement {
     connectedCallback() { Object.assign(this.style, { display: "inline-block", width: "16px", height: "16px",
-      borderRadius: "3px", background: "currentColor", opacity: ".45" }); }
+      boxSizing: "border-box", borderRadius: "50%", border: "1.5px solid currentColor", opacity: ".35" });
+      this.title = this.getAttribute("icon") || ""; }
   }));
   await page.addScriptTag({ path: BUNDLE });
   const hass = hassFor(p.fixture);

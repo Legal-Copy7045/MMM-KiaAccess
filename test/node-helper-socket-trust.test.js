@@ -56,6 +56,39 @@ const base = { region: "USA", brand: "KIA", password: "pw", vin: "VIN1", refresh
     `a non-Python program is never spawned (got ${spawned[0] && spawned[0].bin})`);
 }
 
+for (const bad of ["\\\\fileserver\\share\\python.exe", "//fileserver/share/python3", "tools/python3", "../python3"]) {
+  const helper = freshHelper(tmpCacheDir());
+  spawned.length = 0;
+  helper.handleFetch(Object.assign({}, base, { username: "first@example.invalid", pythonBin: bad }));
+  assert.ok(spawned.length === 1 && spawned[0].bin !== bad,
+    `a network-share or relative pythonBin is refused (${bad})`);
+}
+
+// ---- MQTT and exporters: settings pinned from the first verified account ----
+{
+  const helper = freshHelper(tmpCacheDir());
+  const brokers = [];
+  helper.mqttClient = (m) => ({ publish: (topic) => brokers.push(m.url + " " + topic) });
+  const real = Object.assign({}, base, { username: "real@example.invalid",
+    vehicles: [{ vin: "AAA" }, { vin: "BBB" }],
+    mqtt: { url: "mqtt://broker.lakeview.test", topicPrefix: "kia" } });
+  helper.onPayload(helper.identifierFor(real), real, { vehicle: { VIN: "AAA" }, _meta: {} });
+  const realCount = brokers.length;
+  assert.ok(realCount > 0 && brokers.every((b) => b.startsWith("mqtt://broker.lakeview.test ")));
+  // a spoofed fetch under a new name: removing a car makes no MQTT call at all
+  const spoof = Object.assign({}, real, { username: "sam@example.invalid",
+    mqtt: { url: "mqtt://203.0.113.9:1883", topicPrefix: "anything" } });
+  const spoofId = helper.identifierFor(spoof);
+  helper._retireRemovedFromConfig(spoofId, spoof);
+  helper._retireRemovedFromConfig(spoofId, Object.assign({}, spoof, { vehicles: [{ vin: "AAA" }] }));
+  assert.strictEqual(brokers.length, realCount, "an unverified account publishes nothing");
+  // even once its fetch succeeds, its own broker and exporter are ignored
+  helper.onPayload(spoofId, spoof, { vehicle: { VIN: "AAA" }, _meta: {} });
+  assert.ok(brokers.every((b) => b.startsWith("mqtt://broker.lakeview.test ")),
+    "a second account can't pick a different broker");
+  assert.ok(!brokers.some((b) => b.includes("203.0.113.9")));
+}
+
 // ---- webhooks: settings only from the account's own fetch, once it succeeded ----
 {
   const helper = freshHelper(tmpCacheDir());

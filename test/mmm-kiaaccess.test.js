@@ -389,13 +389,13 @@ function freshModule(overrides) {
     });
     mod.rangeReach = {
       pois: [1, 2, 3, 4, 5, 6].map(cal).concat([
-        zone("nana_s_house", "Nana's House", 30), zone("work", "Work", 5), zone("gym", "Gym", 2)
+        zone("jordan_s_house", "Jordan's House", 30), zone("work", "Work", 5), zone("gym", "Gym", 2)
       ]),
       // the integration's picked zones, as the sensor's mm_zone_filter sends them
-      mmZones: "zone.work\nzone.nana_s_house"
+      mmZones: "zone.work\nzone.jordan_s_house"
     };
     const html = mod.drivingTimesEl().innerHTML;
-    assert.ok(html.includes("Work") && html.includes("Nana&#39;s House"), (
+    assert.ok(html.includes("Work") && html.includes("Jordan&#39;s House"), (
       "both picked zones must be shown even though six calendar events would fill the panel: " + html
     ));
     assert.ok(!html.includes("Gym"), "a zone that was not picked must not be shown");

@@ -5,6 +5,7 @@ from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfTime
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
@@ -53,12 +54,19 @@ class KiaAccessChargeLimit(KiaAccessEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         v = self.coordinator.vehicle
-        ac = _num(v.get("ev_charge_limits_ac")) or 80
-        dc = _num(v.get("ev_charge_limits_dc")) or 100
+        ac = _num(v.get("ev_charge_limits_ac"))
+        dc = _num(v.get("ev_charge_limits_dc"))
         if self._which == "ac":
             ac = value
         else:
             dc = value
+        # Both limits go to the car together: never send a guessed value for
+        # the one the car hasn't reported.
+        if not ac or not dc:
+            other = "DC" if self._which == "ac" else "AC"
+            raise HomeAssistantError(
+                f"The car hasn't reported its {other} charge limit yet; "
+                "refresh the car and try again")
         await self.coordinator.async_run_command(
             "set_charge_limits", {"ac_limit": int(ac), "dc_limit": int(dc)}
         )

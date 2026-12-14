@@ -33,6 +33,11 @@ def _pt(p):
     return (None, None)
 
 
+def _q(key):
+    """URL-encode an API key the way core/routing.js does (encodeURIComponent)."""
+    return _up.quote(str(key), safe="-_.!~*'()")
+
+
 def _ok(pt):
     # _num() already excludes NaN/Infinity, but not an out-of-range-but-
     # finite value (e.g. lat 500) -- _ok() is the one gate every point goes
@@ -68,7 +73,7 @@ def matrix_request(provider, origin, targets, api_key, o=None):
     if provider == "geoapify":
         mode = o.get("mode") or "drive"
         return {
-            "url": "https://api.geoapify.com/v1/routematrix?apiKey=" + str(api_key),
+            "url": "https://api.geoapify.com/v1/routematrix?apiKey=" + _q(api_key),
             "method": "POST",
             "headers": {"Content-Type": "application/json"},
             "body": _json.dumps(
@@ -81,7 +86,7 @@ def matrix_request(provider, origin, targets, api_key, o=None):
         }
     if provider == "tomtom":
         return {
-            "url": "https://api.tomtom.com/routing/matrix/2?key=" + str(api_key),
+            "url": "https://api.tomtom.com/routing/matrix/2?key=" + _q(api_key),
             "method": "POST",
             "headers": {"Content-Type": "application/json"},
             "body": _json.dumps(
@@ -166,13 +171,13 @@ def geocode_request(provider, text, api_key):
     if provider == "geoapify":
         return {
             "url": "https://api.geoapify.com/v1/geocode/search?text=" + q
-            + "&limit=1&apiKey=" + str(api_key),
+            + "&limit=1&apiKey=" + _q(api_key),
             "method": "GET",
         }
     if provider == "tomtom":
         return {
             "url": "https://api.tomtom.com/search/2/geocode/" + q
-            + ".json?limit=1&key=" + str(api_key),
+            + ".json?limit=1&key=" + _q(api_key),
             "method": "GET",
         }
     return None
@@ -216,7 +221,7 @@ def route_request(provider, origin, dest, api_key, o=None):
             # no routeRepresentation=summaryOnly: it strips guidance.instructions
             "url": "https://api.tomtom.com/routing/1/calculateRoute/"
             + f"{s[0]},{s[1]}:{d[0]},{d[1]}/json"
-            + "?key=" + str(api_key)
+            + "?key=" + _q(api_key)
             + "&travelMode=" + mode
             + "&traffic=" + ("true" if traffic else "false")
             + "&computeTravelTimeFor=all"
@@ -228,7 +233,7 @@ def route_request(provider, origin, dest, api_key, o=None):
             "url": "https://api.geoapify.com/v1/routing?waypoints="
             + f"{s[0]},{s[1]}|{d[0]},{d[1]}"
             + "&mode=" + (o.get("mode") or "drive")
-            + "&details=instruction_details&apiKey=" + str(api_key),
+            + "&details=instruction_details&apiKey=" + _q(api_key),
             "method": "GET",
         }
     return None
