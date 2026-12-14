@@ -453,7 +453,7 @@ Module.register("MMM-KiaAccess", {
     const seenVins = new Set();
     this.config.vehicles = (Array.isArray(this.config.vehicles) ? this.config.vehicles : [])
       .map((v) => ({
-        vin: String((v && v.vin) || "").toUpperCase(),
+        vin: String((v && v.vin) || "").trim().toUpperCase(),
         header: (v && v.header) || ""
       }))
       .filter((v) => {
@@ -1093,8 +1093,8 @@ Module.register("MMM-KiaAccess", {
     if (this.config.debug) {
       const loc = (this.config.visuals && this.config.visuals.location) || {};
       Log.info("[MMM-KiaAccess] home check: " + JSON.stringify({
-        carLat: st.locationLat, carLon: st.locationLon,
-        homeLat: loc.homeLat, homeLon: loc.homeLon, radiusKm: loc.homeRadiusKm,
+        // no coordinates: debug logs get pasted into public issues
+        radiusKm: loc.homeRadiusKm,
         distKm: st.homeDistanceKm != null ? +st.homeDistanceKm.toFixed(3) : null,
         atHome: st.atHome, plugged: st.plugged,
         homeUnpluggedMin: st.homeUnpluggedMin == null

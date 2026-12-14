@@ -32,6 +32,24 @@ The Kia/Hyundai library moves to 5.5.3 (the version kia_uvo 4.3.0 uses).
   (hyundai_kia_connect_api 5.5.0).
 - **China: server errors and rate limits during sign-in are no longer reported as wrong credentials**
   (hyundai_kia_connect_api 5.5.2).
+- **A service call naming a car that isn't loaded is now refused** instead of running on the only loaded car (for
+  example an unlock aimed at a disabled second car).
+- **Two cars on one account no longer both sign in after a slow wake-up**: the second car reuses the first one's
+  result, as intended.
+- **The "not plugged in at home" alert hours follow Home Assistant's time zone**, not the system clock's.
+- **After a failed update on older Home Assistant versions, the next scheduled update can wake the car again**
+  when "Poll the car directly" is on.
+
+### Security
+
+- **MagicMirror: only the first webhook destination is ever used.** A device that can reach the mirror could
+  otherwise make it send requests to other addresses on your network.
+- **MagicMirror: debug logging no longer includes the car's or home's coordinates.**
+- **MagicMirror: the standalone Python download is saved in a private temporary folder**, so another user on the
+  same machine can't swap it after it is checked.
+- **Diagnostics now hide the car's nickname, vehicle id and registration date.**
+- **The README now explains how to keep the mirror page private** (MagicMirror's `ipWhitelist`, and a Home
+  Assistant token without admin rights).
 
 ## [2.126.2] - 2026-11-30
 

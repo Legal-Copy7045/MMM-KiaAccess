@@ -186,7 +186,10 @@ async function fetchStandalone() {
   const asset = `cpython-${PBS_PY}+${PBS_RELEASE}-${triple}-install_only_stripped.tar.gz`;
   const url = `https://github.com/astral-sh/python-build-standalone/releases/download/${PBS_RELEASE}/${asset}`;
   const sumsUrl = `https://github.com/astral-sh/python-build-standalone/releases/download/${PBS_RELEASE}/SHA256SUMS`;
-  const tmp = path.join(os.tmpdir(), asset);
+  // a private (0700) directory, not a guessable name in the shared /tmp:
+  // nobody else can swap the archive between the hash check and tar
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "kia-py-"));
+  const tmp = path.join(tmpDir, asset);
 
   console.log(`[MMM-KiaAccess] Downloading standalone CPython ${PBS_PY} (${triple}) ...`);
   console.log(`[MMM-KiaAccess]   ${url}`);
@@ -194,6 +197,7 @@ async function fetchStandalone() {
     await download(url, tmp);
   } catch (e) {
     console.log(`[MMM-KiaAccess] Download failed: ${e.message}`);
+    fs.rmSync(tmpDir, { recursive: true, force: true });
     return null;
   }
 
@@ -207,12 +211,12 @@ async function fetchStandalone() {
     expectedHash = parseSha256Sums(sums, asset);
   } catch (e) {
     console.log(`[MMM-KiaAccess] Could not fetch SHA256SUMS for verification: ${e.message}`);
-    fs.rmSync(tmp, { force: true });
+    fs.rmSync(tmpDir, { recursive: true, force: true });
     return null;
   }
   if (!expectedHash) {
     console.log(`[MMM-KiaAccess] ${asset} is not listed in the release's SHA256SUMS — refusing to install.`);
-    fs.rmSync(tmp, { force: true });
+    fs.rmSync(tmpDir, { recursive: true, force: true });
     return null;
   }
   const actualHash = sha256File(tmp);
@@ -221,7 +225,7 @@ async function fetchStandalone() {
       `[MMM-KiaAccess] Checksum mismatch for ${asset} — expected ${expectedHash}, got ${actualHash}. ` +
         "Discarding the download; it will be retried on the next `npm install`."
     );
-    fs.rmSync(tmp, { force: true });
+    fs.rmSync(tmpDir, { recursive: true, force: true });
     return null;
   }
   console.log(`[MMM-KiaAccess] SHA-256 verified: ${actualHash}`);
@@ -230,13 +234,10 @@ async function fetchStandalone() {
   fs.mkdirSync(STANDALONE, { recursive: true });
   if (!run("tar", ["-xzf", tmp, "-C", STANDALONE])) {
     console.log("[MMM-KiaAccess] Could not extract the archive (need `tar`).");
+    fs.rmSync(tmpDir, { recursive: true, force: true });
     return null;
   }
-  try {
-    fs.unlinkSync(tmp);
-  } catch (e) {
-    /* ignore */
-  }
+  fs.rmSync(tmpDir, { recursive: true, force: true });
   const py = path.join(STANDALONE, "python", "bin", "python3");
   return fs.existsSync(py) ? ver(py) : null;
 }

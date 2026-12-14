@@ -542,6 +542,12 @@ this mode and harmless. Set `MMM_KIA_NO_DOWNLOAD=1` to skip the download.)
 In Home Assistant: your profile → **Security → Long-Lived Access Tokens →
 Create Token**. Then in `~/MagicMirror/config/config.js`:
 
+> **Keep the mirror page private.** MagicMirror sends each module's settings to
+> the browser page, so anyone who can open the mirror page can read this token
+> (and, in mode B, the Kia password and PIN). Limit MagicMirror's `ipWhitelist`
+> to the mirror itself, and create the token from a Home Assistant user without
+> admin rights, so it can't control everything in your home.
+
 ```js
 {
   module: "MMM-KiaAccess",
