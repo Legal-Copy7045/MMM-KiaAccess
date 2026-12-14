@@ -14,7 +14,7 @@
 - id: CLM-004
   claim: The car is only woken when "Poll the car directly" is on, or by a manual refresh; otherwise only Kia's server cache is read.
   where: [README.md]
-  code: ["custom_components/kia_access/coordinator.py", "kia_client.py"]
+  code: ["custom_components/kia_access/coordinator.py", "kia_client.py", "custom_components/kia_access/push.py", "custom_components/kia_access/account_poll.py"]
 - id: CLM-005
   claim: The integration's services act only for users allowed to control the entry they target.
   where: [README.md]
@@ -39,3 +39,7 @@
   claim: A device that can reach MagicMirror's socket can't make the module run another program, send its webhook or Home Assistant requests somewhere else, or write cache files for cars it hasn't fetched.
   where: [CHANGELOG.md]
   code: ["node_helper.js", "webhook.js", "ha_source.js", "MMM-KiaAccess.js"]
+- id: CLM-011
+  claim: Live updates (Europe CCI) never wake the car; a push only makes the integration read the server's cached values, at most once a minute per account.
+  where: [README.md, CHANGELOG.md]
+  code: ["custom_components/kia_access/push.py", "custom_components/kia_access/coordinator.py", "custom_components/kia_access/account_poll.py", "kia_client.py"]

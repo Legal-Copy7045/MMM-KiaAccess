@@ -14,3 +14,6 @@
 - key: the module on a real mirror
   area: magicmirror
   steps: [Update with git pull and npm install, Restart MagicMirror, Check the car diagram, range and alerts show and refresh]
+- key: "Europe CCI car: lock it with the Kia/Hyundai app and see Home Assistant follow within about a minute, with Live updates connected on"
+  area: live-updates
+  steps: [Use an EU-CCI account with Live updates on (the default), Check binary_sensor <car> Live updates connected is on, Lock or unlock the car from the Kia/Hyundai app, Check the lock state in Home Assistant changes within about a minute, Check the car was not woken (no extra wake-up in the app history)]

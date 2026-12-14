@@ -22,6 +22,11 @@
 - feature: Kia/Hyundai login, token refresh and the failed-login pause
   match: ['^unit:py:test/(auth_cooldown|token_file)_test\.py$', '^unit:js:test/requirements-pin\.test\.js$']
   manual: ["sign in with a real account (US and Europe)"]
+- feature: Live updates for Europe CCI cars (one push connection per account, cache-only refresh, one-minute throttle, token handed over by each fetch, stopped on unload)
+  match: ['^unit:py:test/push_test\.py$', '^unit:py:test/ha_import_check\.py$']
+  manual: ["Europe CCI car: lock it with the Kia/Hyundai app and see Home Assistant follow within about a minute, with Live updates connected on"]
+- feature: Canada charge window (set_off_peak_charging and the charge fields of the schedule; departures and climate refused)
+  match: ['^unit:py:test/dump_vehicle_test\.py$']
 - feature: Lock, unlock and other commands reach the car
   match: ['^unit:py:test/dump_vehicle_test\.py$']
   manual: ["lock and unlock the real car from Home Assistant"]
