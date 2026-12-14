@@ -67,6 +67,7 @@
           "vin": "VIN",
           "scan_interval": "Poll interval (minutes)",
           "stale_after_minutes": "Stale-data threshold (minutes)",
+          "enable_push": "Live updates (Europe CCI cars only)",
           "poll_car_directly": "Poll the car directly (wakes the vehicle — drains the 12V battery)",
           "force_refresh_timeout": "Live wake-up wait (seconds) — only used when polling directly",
           "price_per_kwh": "Price per kWh (your all-in marginal rate, 0 = no cost tracking)",
@@ -104,6 +105,7 @@
           "vin": "Which vehicle this entry tracks. Required once the account has more than one vehicle (each needs its own config entry) — blank is fine for a single-vehicle account. Changing this moves the entry to a different vehicle; it's rejected if another Kia Access entry already uses that VIN.",
           "scan_interval": "How often Home Assistant asks the manufacturer's servers for a fresh reading.",
           "stale_after_minutes": "How old the CAR'S OWN last-reported reading can get before the data-stale sensor turns on — independent of the poll interval above, since a poll can succeed while the car itself hasn't reported in a while (parked, asleep, out of signal).",
+          "enable_push": "Europe (CCI) cars only: keep a connection open so changes the car reports (locks, doors, charging) show up within about a minute instead of at the next poll. It reads the carmaker's server copy and never wakes the car. Turn it off to go back to polling only.",
           "poll_car_directly": "Off (recommended): data comes from the manufacturer's servers — refreshed whenever the car itself checks in (driving, charging, app use). On: each poll wakes the car for a live reading.",
           "force_refresh_timeout": "How long to wait for the car to answer before falling back to the cached copy for that poll.",
           "price_per_kwh": "Used to turn charge sessions into a running cost log. 0 disables cost tracking entirely (sessions are still logged in kWh).",
@@ -159,6 +161,7 @@
             "description": "Only needed if the default cache-based polling isn't enough for your setup.",
             "data": {
               "stale_after_minutes": "Stale-data threshold (minutes)",
+              "enable_push": "Live updates (Europe CCI cars only)",
               "poll_car_directly": "Poll the car directly (wakes the vehicle — drains the 12V battery)",
               "force_refresh_timeout": "Live wake-up wait (seconds) — only used when polling directly",
               "wake_interval_min": "Minimum time between wake-ups (minutes)",

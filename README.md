@@ -82,6 +82,13 @@ time-boxed and falls back to the cache.
   When it's on, *Minimum time between wake-ups* (e.g. 1440 = once a day) and
   *Quiet hours* (e.g. 22 → 7) limit when a scheduled poll may wake the car;
   the polls in between read the cache. *Refresh now* always wakes it.
+- **HA, Europe `EU-CCI` cars: live updates** (on by default) — the integration
+  keeps one connection per account open, and when the car reports something new
+  (locked, door opened, charging stopped) it reads the cached values within
+  about a minute instead of waiting for the next poll. It never wakes the car.
+  `binary_sensor.<v>_live_updates_connected` shows whether the connection is
+  up. Turn it off under *Configure → Advanced polling → Live updates*. Other
+  regions don't offer this, so they poll as before.
 - **MagicMirror mode B** — `refresh: false` = cache. Mode C leaves this to HA.
 
 ---
@@ -1629,7 +1636,11 @@ action:
 `hyundai_kia_connect_api` implements these only for its European-style API, so
 they're offered for vehicles in those regions. A USA or Canada car gets no
 buttons for them, and the services return a clear "not available for USA
-vehicles" error.
+vehicles" error. The one exception is the charge window: a Canadian EV takes
+`set_off_peak_charging` and the charging fields of
+`schedule_charging_and_climate` (charging on/off, off-peak only, start and end
+time). Departure and climate schedules aren't available in Canada, and if the
+car hasn't reported its window yet, give both times.
 
 | Service / button | What it does |
 |---|---|

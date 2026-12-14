@@ -681,6 +681,48 @@ try:
     raise AssertionError("limit 25 is off the 10% grid")
 except kia_client.ClientError as e:
     assert "multiple of 10" in str(e)
+# Canada: the charge window only (KiaUvoApiCA reschargeset)
+for mode, want in (("off", (False, None)), ("time", (True, True)), ("target", (True, False))):
+    (_, (_, req)), = _run_rec({"command": "set_off_peak_charging", "region": "CA", "options": {
+        "mode": mode, "off_peak_start_time": "22:00", "off_peak_end_time": "06:00"}})
+    assert (req.charging_enabled, req.off_peak_charge_only_enabled) == want, mode
+    assert req.off_peak_start_time == _dt.time(22, 0) and req.off_peak_end_time == _dt.time(6, 0)
+(name, (_, req)), = _run_rec({"command": "schedule_charging_and_climate", "region": "Canada",
+                              "options": {"charging_enabled": True, "off_peak_start_time": "23:00",
+                                          "off_peak_end_time": "07:00"}})
+assert name == "schedule_charging_and_climate" and req.charging_enabled is True
+for opts in ({"first_departure_time": "07:30", "off_peak_start_time": "23:00", "off_peak_end_time": "07:00"},
+             {"temperature": 21.5, "off_peak_start_time": "23:00", "off_peak_end_time": "07:00"},
+             {"climate_enabled": False, "charging_enabled": True}):
+    try:
+        _run_rec({"command": "schedule_charging_and_climate", "region": "CA", "options": opts})
+        raise AssertionError(f"Canada must refuse departure/climate fields: {opts}")
+    except kia_client.ClientError as e:
+        assert "Canadian cars only take a charge window" in str(e), e
+# the car hasn't reported a window and none was given: a clear error, not an AssertionError
+try:
+    _run_rec({"command": "set_off_peak_charging", "region": "CA", "options": {"mode": "time"}})
+    raise AssertionError("an unknown charge window must be refused for Canada")
+except kia_client.ClientError as e:
+    assert "off_peak_start_time" in str(e), e
+# ...but a car that has reported its window only needs the change
+_orig_veh = _CmdVeh.__init__
+def _veh_with_window(self, *a, **k):
+    _orig_veh(self, *a, **k)
+    self.ev_off_peak_start_time, self.ev_off_peak_end_time = _dt.time(22, 0), _dt.time(6, 0)
+_CmdVeh.__init__ = _veh_with_window
+try:
+    (_, (_, req)), = _run_rec({"command": "set_off_peak_charging", "region": "CA", "options": {"mode": "off"}})
+    assert req.charging_enabled is False
+finally:
+    _CmdVeh.__init__ = _orig_veh
+# still refused where the library has no schedule at all
+try:
+    _run_rec({"command": "set_off_peak_charging", "region": "USA", "options": {"mode": "off"}})
+    raise AssertionError("USA has no charge schedule")
+except kia_client.ClientError as e:
+    assert "CA" in str(e), e
+
 # departure days in every documented form
 assert kia_client.parse_days("d", "mon,tue") == [1, 2]
 assert kia_client.parse_days("d", ["Monday", "friday", 0]) == [0, 1, 5]

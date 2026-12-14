@@ -13,9 +13,11 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN, ENTITIES
+from . import kia_client
+from .const import CONF_REGION, DOMAIN, ENTITIES
 from .vehicle_state import to_bool
 from .entity import KiaAccessEntity
+from .push import push_wanted
 
 _TRUE = {True, "true", "True", 1, "1", "on", "yes"}
 _FALSE = {False, "false", "False", 0, "0", "off", "no"}
@@ -25,8 +27,13 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     coordinator = hass.data[DOMAIN][entry.entry_id]
+    extra = []
+    if push_wanted(entry) and kia_client.push_supported(
+            {"region": entry.data.get(CONF_REGION, "USA")}):
+        extra.append(KiaAccessPushConnectedBinarySensor(coordinator))
     async_add_entities(
         [KiaAccessDataStaleBinarySensor(coordinator)]
+        + extra
         + [
             KiaAccessBinarySensor(coordinator, spec)
             for spec in ENTITIES
@@ -94,3 +101,24 @@ class KiaAccessDataStaleBinarySensor(KiaAccessEntity, BinarySensorEntity):
             "data_age_minutes": round(age / 60, 1) if age is not None else None,
             "stale_after_minutes": self.coordinator.stale_after_minutes,
         }
+
+
+class KiaAccessPushConnectedBinarySensor(KiaAccessEntity, BinarySensorEntity):
+    """On while the live-update (push) connection for this car's account is
+    open. Europe (CCI) cars only, and only with live updates on."""
+
+    _attr_name = "Live updates connected"
+    _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "push_connected")
+
+    @property
+    def available(self) -> bool:
+        # the connection's state is known even while a poll is failing
+        return True
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.account_poller.push.connected

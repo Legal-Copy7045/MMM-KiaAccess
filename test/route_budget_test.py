@@ -24,8 +24,8 @@ for h in (6, 12, 22):
 assert RB.interval_seconds(datetime(2026, 9, 24, 2, 0), 15, 120) == 120 * 60
 
 # ---- zone filter parsing (same syntax as the mirror's mm_zone_filter) ----
-assert RB.parse_zone_filter("zone.nana_s\nzone.the_parking_spot") == (
-    ["nanas", "theparkingspot"], [])
+assert RB.parse_zone_filter("zone.jordan_s\nzone.lakeview_garage") == (
+    ["jordans", "lakeviewgarage"], [])
 assert RB.parse_zone_filter("Home, -Dolleen, !zone.debbie_s") == (
     ["home"], ["dolleen", "debbies"])
 assert RB.parse_zone_filter("") == ([], [])
@@ -43,35 +43,35 @@ def cal(name, when, km):
 
 pois = [
     zone("Home", "zone.home", 0.0),
-    zone("Nana's", "zone.nana_s", 25.6),
+    zone("Jordan's", "zone.jordan_s", 25.6),
     zone("Dolleen", "zone.dolleen", 25.9),
-    zone("The Parking Spot", "zone.the_parking_spot", 48.4),
+    zone("Lakeview Garage", "zone.lakeview_garage", 48.4),
     zone("Dutch Wonderland", "zone.dutch_wonderland", 309.0),
-    cal("6th & Penn Garage", "2026-09-26T18:00:00", 36.7),
-    cal("Lion King", "2026-09-26T19:30:00", 36.5),
+    cal("1st & Elm Garage", "2026-09-26T18:00:00", 36.7),
+    cal("Hillcrest Theatre", "2026-09-26T19:30:00", 36.5),
 ]
-picked = RB.select_routed(pois, "zone.nana_s\nzone.the_parking_spot")
+picked = RB.select_routed(pois, "zone.jordan_s\nzone.lakeview_garage")
 assert [p["name"] for p in picked] == [
-    "6th & Penn Garage", "Lion King", "Nana's", "The Parking Spot"], picked
+    "1st & Elm Garage", "Hillcrest Theatre", "Jordan's", "Lakeview Garage"], picked
 
 # no zone filter: every zone is eligible, calendar still first
 picked = RB.select_routed(pois, "")
-assert [p["name"] for p in picked][:2] == ["6th & Penn Garage", "Lion King"]
+assert [p["name"] for p in picked][:2] == ["1st & Elm Garage", "Hillcrest Theatre"]
 assert len(picked) == 7
 
 # exclusions drop zones only
 picked = RB.select_routed(pois, "-Dutch Wonderland\n-Home")
 assert "Dutch Wonderland" not in [p["name"] for p in picked]
 assert "Home" not in [p["name"] for p in picked]
-assert "Lion King" in [p["name"] for p in picked]
+assert "Hillcrest Theatre" in [p["name"] for p in picked]
 
 # cap: pinned rows (static + whitelisted zones) survive, then the soonest events
 many = [cal(f"Event {i}", f"2026-09-2{i}T10:00:00", 10 + i) for i in range(1, 8)]
 static = {"name": "Office", "source": "static", "km": 12.0}
-picked = RB.select_routed(many + [static] + pois[:2], "zone.nana_s", max_rows=4)
+picked = RB.select_routed(many + [static] + pois[:2], "zone.jordan_s", max_rows=4)
 names = [p["name"] for p in picked]
 assert len(names) == 4, names
-assert "Office" in names and "Nana's" in names, names
+assert "Office" in names and "Jordan's" in names, names
 assert names[:2] == ["Event 1", "Event 2"], names  # soonest first, display order kept
 
 # default max is 8

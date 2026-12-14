@@ -96,6 +96,7 @@ from .const import (
     CONF_REGION,
     CONF_TOKEN,
     CONF_VIN,
+    DEFAULT_ENABLE_PUSH,
     DEFAULT_FORCE_REFRESH_TIMEOUT,
     DEFAULT_SCAN_INTERVAL_MINUTES,
     DEFAULT_STALE_AFTER_MINUTES,
@@ -131,8 +132,8 @@ _OPTIONS_SECTIONS = ("battery_and_cost", "polling_advanced", "destinations", "al
 
 
 def _znorm(value) -> str:
-    """Same normalisation as core/dest-planner.js's znorm(): "zone.nana_s" and
-    "Nana's" compare equal."""
+    """Same normalisation as core/dest-planner.js's znorm(): "zone.jordan_s" and
+    "Jordan's" compare equal."""
     text = str(value or "").lower()
     if text.startswith("zone."):
         text = text[5:]
@@ -858,6 +859,12 @@ class KiaAccessOptionsFlow(config_entries.OptionsFlow):
                                         "stale_after_minutes", DEFAULT_STALE_AFTER_MINUTES
                                     ),
                                 ): _number(5, 1440, 5),
+                                vol.Optional(
+                                    "enable_push",
+                                    # Europe (CCI) cars: live updates over the
+                                    # library's push connection; ignored elsewhere
+                                    default=opts.get("enable_push", DEFAULT_ENABLE_PUSH),
+                                ): bool,
                                 vol.Optional(
                                     "poll_car_directly",
                                     # infer from the old seconds-based option the

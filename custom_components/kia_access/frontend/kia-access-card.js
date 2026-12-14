@@ -165,7 +165,7 @@ g.KiaAccessCommands={
       }
     },
     {
-      "key": "schedule_charging_and_climate", "name": "Set charging & climate schedule", "method": "schedule_charging_and_climate", "call": "schedule", "icon": "mdi:calendar-clock", "category": "charge", "regions": ["EU", "EU-CCI", "AU", "NZ", "IN", "CN", "BR"],
+      "key": "schedule_charging_and_climate", "name": "Set charging & climate schedule", "method": "schedule_charging_and_climate", "call": "schedule", "icon": "mdi:calendar-clock", "category": "charge", "regions": ["EU", "EU-CCI", "CA", "AU", "NZ", "IN", "CN", "BR"],
       "options": {
         "first_departure_enabled": { "type": "bool" },
         "first_departure_time": { "type": "time" },
@@ -183,7 +183,7 @@ g.KiaAccessCommands={
       }
     },
     {
-      "key": "set_off_peak_charging", "name": "Set off-peak charging", "method": "schedule_charging_and_climate", "call": "schedule", "icon": "mdi:clock-time-ten-outline", "category": "charge", "regions": ["EU", "EU-CCI", "AU", "NZ", "IN", "CN", "BR"],
+      "key": "set_off_peak_charging", "name": "Set off-peak charging", "method": "schedule_charging_and_climate", "call": "schedule", "icon": "mdi:clock-time-ten-outline", "category": "charge", "regions": ["EU", "EU-CCI", "CA", "AU", "NZ", "IN", "CN", "BR"],
       "options": {
         "mode": { "type": "select", "choices": ["off", "time", "target"] },
         "off_peak_start_time": { "type": "time" },

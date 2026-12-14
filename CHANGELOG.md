@@ -7,6 +7,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 To update: HACS → Kia Access → Update, then restart Home Assistant. MagicMirror:
 `cd ~/MagicMirror/modules/MMM-KiaAccess && git pull && npm install`, then restart MagicMirror.
 
+## [2.128.0] - 2026-12-14
+
+Live updates for European cars, and charge scheduling for Canada.
+
+### Added
+
+- **Live updates for Europe `EU-CCI` cars** (Home Assistant, on by default). The integration keeps one connection per
+  account open, and when the car reports something new (locked, a door opened, charging stopped) it reads the cached
+  values within about a minute instead of waiting for the next poll. It never wakes the car, whatever *Poll the car
+  directly* says. A new diagnostic sensor, *Live updates connected*, shows whether the connection is up; turn the
+  feature off under *Configure → Advanced polling → Live updates*. Other regions poll as before (from kia_uvo #1968,
+  adapted: kia_uvo refreshes by waking the car, Kia Access reads the cache the car has just updated).
+- **Canada: charge window scheduling.** `set_off_peak_charging` and the charging fields of
+  `schedule_charging_and_climate` (charging on/off, off-peak only, start and end time) now work for Canadian EVs
+  (hyundai_kia_connect_api 5.4.0, #1615). Departure and climate schedules aren't available in Canada and get a clear
+  message.
+
+### Changed
+
+- **Test data uses made-up place and zone names** throughout (Jordan's, Lakeview Garage, Hillcrest Theatre), from the
+  full check's privacy review.
+
 ## [2.127.0] - 2026-12-14
 
 The Kia/Hyundai library moves to 5.5.3 (the version kia_uvo 4.3.0 uses).

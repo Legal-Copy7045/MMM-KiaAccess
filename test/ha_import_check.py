@@ -1373,38 +1373,38 @@ assert _saved["zone_entities"] == "zone.work" and _saved["static_destinations"] 
 # needs migrating -- these check the split/load in both directions. ----
 _zone_opts = [
     {"value": "zone.work", "label": "Work"},
-    {"value": "zone.nana_s_house", "label": "Nana's House"},
+    {"value": "zone.jordan_s_house", "label": "Jordan's House"},
 ]
 _split = cf_mod._split_panel_destinations
 
 # zones picked from the dropdown come back as entity ids
-assert _split(["zone.work", "zone.nana_s_house"], _zone_opts) == ("zone.work\nzone.nana_s_house", "")
+assert _split(["zone.work", "zone.jordan_s_house"], _zone_opts) == ("zone.work\nzone.jordan_s_house", "")
 # a typed fixed destination
 assert _split(["Gym | 12 Main St, Springfield"], _zone_opts) == ("", "Gym | 12 Main St, Springfield")
 # everything mixed: "=" and ";" are separators too (as in the coordinator's
 # parser); "-Name" is a zone exclusion; a bare name that IS a zone is a zone; a
 # bare value that isn't (an address typed without a name) is a fixed destination
 assert _split(
-    ["zone.work", "Gym | 12 Main St", "-Nana's House", "Nana's House",
+    ["zone.work", "Gym | 12 Main St", "-Jordan's House", "Jordan's House",
      "Airport = 1 Terminal Rd", "12 Main St, Springfield", "  ", ""],
     _zone_opts,
 ) == (
-    "zone.work\n-Nana's House\nNana's House",
+    "zone.work\n-Jordan's House\nJordan's House",
     "Gym | 12 Main St\nAirport = 1 Terminal Rd\n12 Main St, Springfield",
 )
 assert _split([], _zone_opts) == ("", "") and _split(None, _zone_opts) == ("", "")
 
 # loading: existing installs show their two old values in the one field
 assert cf_mod._panel_destination_defaults({
-    "zone_entities": "zone.work, Nana's House\n-Old",
+    "zone_entities": "zone.work, Jordan's House\n-Old",
     "static_destinations": "Gym | 12 Main St\nAirport = 1 Terminal Rd\n",
-}) == ["zone.work", "Nana's House", "-Old", "Gym | 12 Main St", "Airport = 1 Terminal Rd"]
+}) == ["zone.work", "Jordan's House", "-Old", "Gym | 12 Main St", "Airport = 1 Terminal Rd"]
 assert cf_mod._panel_destination_defaults({}) == []
 assert cf_mod._panel_destination_defaults(
     {"zone_entities": "zone.work, zone.work", "static_destinations": "Gym | 1 St\nGym | 1 St"}
 ) == ["zone.work", "Gym | 1 St"], "duplicates collapse"
 # ...and saving what was loaded changes nothing
-_orig = {"zone_entities": "zone.work\nNana's House", "static_destinations": "Gym | 12 Main St"}
+_orig = {"zone_entities": "zone.work\nJordan's House", "static_destinations": "Gym | 12 Main St"}
 assert _split(cf_mod._panel_destination_defaults(_orig), _zone_opts) == (
     _orig["zone_entities"], _orig["static_destinations"]
 ), "load then save must round-trip"
@@ -1419,11 +1419,11 @@ class _FakeZone:
 class _FakeZoneStates:
     def async_all(self, domain):
         assert domain == "zone"
-        return [_FakeZone("zone.work", "Work"), _FakeZone("zone.bare"), _FakeZone("zone.nana_s_house", "Nana's House")]
+        return [_FakeZone("zone.work", "Work"), _FakeZone("zone.bare"), _FakeZone("zone.jordan_s_house", "Jordan's House")]
 
 
 assert [o["value"] for o in cf_mod._zone_options(type("H", (), {"states": _FakeZoneStates()})())] == [
-    "zone.nana_s_house", "zone.work", "zone.bare"
+    "zone.jordan_s_house", "zone.work", "zone.bare"
 ], "sorted by label; a zone with no friendly name is labelled (and sorted) by its entity id"
 assert cf_mod._zone_options(type("H", (), {})()) == [], "no states available -> empty list, not an error"
 
@@ -1487,7 +1487,7 @@ _dest_section = next(v for k, v in _form["data_schema"].schema.items() if str(k)
 _pd_key = next(k for k in _dest_section.schema.schema if str(k) == "panel_destinations")
 assert _pd_key.default() == ["zone.work", "Gym | 12 Main St"], "existing options load into the one field"
 _pd_sel = _dest_section.schema.schema[_pd_key]
-assert [o["value"] for o in _pd_sel.config["options"]] == ["zone.nana_s_house", "zone.work", "zone.bare"]
+assert [o["value"] for o in _pd_sel.config["options"]] == ["zone.jordan_s_house", "zone.work", "zone.bare"]
 assert _pd_sel.config["multiple"] is True and _pd_sel.config["custom_value"] is True
 assert _pd_sel(["zone.work", "Gym | 12 Main St, Springfield"]) == ["zone.work", "Gym | 12 Main St, Springfield"], (
     "a typed value alongside picked zones must validate"

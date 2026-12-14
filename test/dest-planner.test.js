@@ -16,8 +16,8 @@ function dest(name, source, km, extra) {
 }
 
 // ---- znorm(): strips the "zone." entity-id prefix and punctuation ----
-assert.strictEqual(DP.znorm("zone.nana_s"), "nanas");
-assert.strictEqual(DP.znorm("Nana's"), "nanas");
+assert.strictEqual(DP.znorm("zone.jordan_s"), "jordans");
+assert.strictEqual(DP.znorm("Jordan's"), "jordans");
 assert.strictEqual(DP.znorm(""), "");
 assert.strictEqual(DP.znorm(null), "");
 
@@ -46,10 +46,10 @@ assert.strictEqual(DP.znorm(null), "");
 // zone's display name or its entity id (normalised) ----
 {
   const rows = [
-    dest("Nana's", "zone", 10, { entityId: "zone.nana_s" }),
+    dest("Jordan's", "zone", 10, { entityId: "zone.jordan_s" }),
     dest("Work", "zone", 3, { entityId: "zone.work" })
   ];
-  const kept = DP.filterByZone(rows, { zones: ["-zone.nana_s"] }, "");
+  const kept = DP.filterByZone(rows, { zones: ["-zone.jordan_s"] }, "");
   assert.deepStrictEqual(kept.map((r) => r.name), ["Work"], (
     "an exclude entry must match by entity id, not just the display name"
   ));

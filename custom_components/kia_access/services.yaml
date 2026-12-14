@@ -424,7 +424,7 @@ set_v2l_limit:
 
 schedule_charging_and_climate:
   name: "Set charging & climate schedule"
-  description: "Set charging & climate schedule — Kia Access (EU / EU-CCI / AU / NZ / IN / CN / BR vehicles only)"
+  description: "Set charging & climate schedule — Kia Access (EU / EU-CCI / CA / AU / NZ / IN / CN / BR vehicles only)"
   fields:
     entry_id:
       name: Account
@@ -524,7 +524,7 @@ schedule_charging_and_climate:
 
 set_off_peak_charging:
   name: "Set off-peak charging"
-  description: "Set off-peak charging — Kia Access (EU / EU-CCI / AU / NZ / IN / CN / BR vehicles only)"
+  description: "Set off-peak charging — Kia Access (EU / EU-CCI / CA / AU / NZ / IN / CN / BR vehicles only)"
   fields:
     entry_id:
       name: Account

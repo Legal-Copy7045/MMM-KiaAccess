@@ -25,7 +25,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  // "zone.nana_s" and "Nana's" must match the same filter entry -- strip the
+  // "zone.jordan_s" and "Jordan's" must match the same filter entry -- strip the
   // "zone." entity-id prefix and any punctuation, lowercase the rest.
   function znorm(s) {
     return String(s || "").toLowerCase()

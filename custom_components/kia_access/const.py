@@ -74,6 +74,12 @@ DEFAULT_FORCE_REFRESH_TIMEOUT = 45
 # reading that's merely one scan_interval old is expected, not stale.
 DEFAULT_STALE_AFTER_MINUTES = DEFAULT_SCAN_INTERVAL_MINUTES * 2
 
+# Live (push) updates for Europe (CCI) cars: on unless turned off in the
+# options. A push makes the integration read Kia's server cache (never a
+# wake-up), at most once per PUSH_REFRESH_MIN_SEC per account.
+DEFAULT_ENABLE_PUSH = True
+PUSH_REFRESH_MIN_SEC = 60
+
 # Named to avoid colliding with homeassistant.const.EVENT_STATE_CHANGED
 # ("state_changed") -- this is our own custom bus event, unrelated to HA's.
 EVENT_KIA_ACCESS_ALERT = "kia_access_alert"

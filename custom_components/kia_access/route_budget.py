@@ -39,7 +39,7 @@ def interval_seconds(now: datetime, day_min=None, night_min=None) -> float:
 
 
 def _znorm(s) -> str:
-    """'zone.nana_s' and "Nana's" -> the same key (see dest-planner.js znorm)."""
+    """'zone.jordan_s' and "Jordan's" -> the same key (see dest-planner.js znorm)."""
     return re.sub(r"[^a-z0-9]+", "", re.sub(r"^zone\.", "", str(s or "").lower()))
 
 
