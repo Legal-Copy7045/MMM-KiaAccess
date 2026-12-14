@@ -80,6 +80,15 @@ const base = { region: "USA", brand: "KIA", password: "pw", vin: "VIN1", refresh
       webhook: { enabled: true, url: "http://127.0.0.1:9/internal", events: ["unlocked"] } }, ev));
     assert.deepStrictEqual(posts, [hook.url, hook.url],
       "only the account's own configured webhook is ever sent: " + posts.join(", "));
+    // full check SEC-002: a spoofed fetch under a made-up username that still
+    // succeeds (the HA url/token are in the browser config) can't pin a
+    // second webhook destination
+    const spoofCfg = Object.assign({}, base, { username: "spoof@example.invalid",
+      webhook: { enabled: true, url: "http://10.0.0.5:8080/internal", events: ["unlocked"] } });
+    helper.onPayload(helper.identifierFor(spoofCfg), spoofCfg, { vehicle: { VIN: "VIN2" }, _meta: {} });
+    helper.handleWebhook(Object.assign({ region: "USA", brand: "KIA", username: "spoof@example.invalid",
+      webhook: spoofCfg.webhook }, ev));
+    assert.ok(!posts.includes("http://10.0.0.5:8080/internal"), "a second webhook destination is never used");
   } finally {
     webhook.post = realPost;
   }

@@ -343,7 +343,12 @@ def evaluate(s, cfg, prev):
     if c_hp.get("enabled") and can_plug_in:
         grace = _num(c_hp.get("graceMin")) if c_hp.get("graceMin") is not None else 20
         home_min = _num(s.get("homeUnpluggedMin"))
-        in_window = in_hour_window(time.localtime().tm_hour,
+        # `localHour` lets Home Assistant pass its own configured time zone
+        # (the process TZ can differ, e.g. a container on UTC)
+        local_hour = s.get("localHour")
+        if not isinstance(local_hour, int):
+            local_hour = time.localtime().tm_hour
+        in_window = in_hour_window(local_hour,
                                    _num(c_hp.get("afterHour")), _num(c_hp.get("beforeHour")))
         if s.get("plugged") is True or s.get("atHome") is not True:
             hp_active = False

@@ -1347,12 +1347,13 @@ class KiaAccessCoordinator(DataUpdateCoordinator):
             self._quick_retry_used = True
             # the retry reads Kia's cache: if this poll woke the car and the
             # car didn't answer, waking it again a minute later won't help
-            self._retry_from_cache = True
             try:
-                return UpdateFailed(
+                failed = UpdateFailed(
                     f"{msg} (retrying in {QUICK_RETRY_SECONDS}s)",
                     retry_after=QUICK_RETRY_SECONDS,
                 )
+                self._retry_from_cache = True
+                return failed
             except TypeError:
                 # HA before retry_after existed -- plain failure
                 pass
@@ -1856,7 +1857,8 @@ class KiaAccessCoordinator(DataUpdateCoordinator):
         succeeded, and skipping their persistence on every condition-
         evaluation failure was a real, if narrow, bug."""
         try:
-            res = evaluate_conditions(state, cfg, self._prev_cond)
+            res = evaluate_conditions(
+                {**state, "localHour": dt_util.now().hour}, cfg, self._prev_cond)
         except Exception:  # noqa: BLE001
             _LOGGER.debug("condition evaluation failed", exc_info=True)
             return

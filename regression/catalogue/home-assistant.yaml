@@ -11,6 +11,10 @@
   manual: ["start and stop climate on the real car"]
 - feature: Entities per powertrain (EV-only buttons and numbers)
   match: ['^unit:py:test/entity_gating_test\.py$', '^unit:js:test/card-powertrain-rows\.test\.js$']
+- feature: Catalogue sensors keep a device class HA knows and their display precision (30-day consumption converts units), in the integration and MQTT discovery
+  match: ['^unit:py:test/entity_gating_test\.py$', '^unit:js:test/ha-discovery\.test\.js$']
+- feature: Service calls never fall back to another car, the quick retry flag, diagnostics redaction and the at-home alert hours (full check fixes)
+  match: ['^unit:py:test/full_check_fixes_test\.py$']
 - feature: Domain services only for authorised users and their own entries
   match: ['^unit:py:test/service_authorization_test\.py$']
 - feature: Range-map API keys reach the card without being exposed in state attributes

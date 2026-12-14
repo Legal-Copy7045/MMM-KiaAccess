@@ -271,4 +271,27 @@ assert select_own_vehicle([_v("VIN1")], "VIN1", {"VIN2": "APIError: 5031"})["VIN
     "a sibling's failure doesn't touch this car"
 )
 
+# full check BUG-002: the dedup window starts when a fetch ENDS -- a sibling
+# that waited on the lock through a slow live wake still reuses its result
+_slow_now = {"t": 1_000_000.0}
+_real_time = account_poll.time.time
+account_poll.time.time = lambda: _slow_now["t"]
+try:
+    slow_calls = {"n": 0}
+
+    def _slow_fetch(job):
+        slow_calls["n"] += 1
+        _slow_now["t"] += 45  # a 45 s live wake-up
+        return {"ok": True, "vehicles": [_v("VIN1")], "meta": {}}
+
+    account_poll.kia_client.fetch = _slow_fetch
+    slow_poller = AccountPoller(_FakeHass(), "acct-slow")
+    asyncio.run(slow_poller.async_fetch(dict(job, refresh=True, timeout=45)))
+    _slow_now["t"] += 1
+    asyncio.run(slow_poller.async_fetch(job))
+    assert slow_calls["n"] == 1, "a sibling right after a slow fetch must reuse it"
+finally:
+    account_poll.time.time = _real_time
+    account_poll.kia_client.fetch = _fake_fetch
+
 print("account_poll_test: ok")

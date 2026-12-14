@@ -49,6 +49,7 @@
       if (e.device_class) extra.device_class = e.device_class;
       if (e.unit) extra.unit_of_measurement = e.unit;
       if (e.state_class) extra.state_class = e.state_class;
+      if (e.precision != null) extra.suggested_display_precision = e.precision;
       if (e.icon) extra.icon = e.icon;
     }
     if (e.category === "diagnostic") extra.entity_category = "diagnostic";

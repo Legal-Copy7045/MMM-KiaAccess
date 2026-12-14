@@ -54,6 +54,7 @@ const HASS_TESTS = [
   "test/service_authorization_test.py",
   "test/map_keys_test.py",
   "test/coordinator_routing_budget_test.py",
+  "test/full_check_fixes_test.py",
   "test/coordinator_geocode_test.py"
 ];
 

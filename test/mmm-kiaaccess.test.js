@@ -696,4 +696,11 @@ function freshModule(overrides) {
   assert.strictEqual(mod.lastUpdated.toISOString(), "2025-12-31T00:00:00.000Z");
 }
 
+// full check SEC-003: the debug "home check" line carries no coordinates
+{
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "MMM-KiaAccess.js"), "utf8");
+  const line = src.slice(src.indexOf("home check: "), src.indexOf("home check: ") + 600);
+  assert.ok(!/carLat|carLon|homeLat:|homeLon:/.test(line), "debug log must not include the car's or home's coordinates");
+}
+
 console.log("all mmm-kiaaccess tests passed");

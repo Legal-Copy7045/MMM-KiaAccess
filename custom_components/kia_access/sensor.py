@@ -88,7 +88,14 @@ class KiaAccessSensor(KiaAccessEntity, SensorEntity):
         self._unit_key = spec.get("unit_key")
         self._last_unit = None
         if spec.get("device_class"):
-            self._attr_device_class = spec["device_class"]
+            # A device class newer than the running HA (energy_distance needs
+            # HA 2025.4) is left off rather than failing unit validation.
+            try:
+                self._attr_device_class = SensorDeviceClass(spec["device_class"])
+            except ValueError:
+                pass
+        if spec.get("precision") is not None:
+            self._attr_suggested_display_precision = spec["precision"]
         if spec.get("state_class"):
             self._attr_state_class = spec["state_class"]
         if spec.get("icon"):

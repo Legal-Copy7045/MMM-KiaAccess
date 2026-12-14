@@ -26,6 +26,10 @@ _REDACT = {
     "token",
     "VIN",
     "vin",
+    "id",                 # account-issued vehicle id (the VIN equivalent in the US)
+    "name",               # the car's nickname, often a person's name
+    "nickname",
+    "registration_date",
     "location",           # combined "lon, lat" string on the summary sensor
     "location_latitude",
     "location_longitude",

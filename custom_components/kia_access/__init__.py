@@ -462,8 +462,13 @@ def _coordinator_for(hass: HomeAssistant, call: ServiceCall) -> KiaAccessCoordin
         if isinstance(v, KiaAccessCoordinator)
     }
     entry_id = call.data.get("entry_id")
-    if entry_id and entry_id in store:
-        return store[entry_id]
+    if entry_id:
+        if entry_id in store:
+            return store[entry_id]
+        # never fall back to another car when a specific entry was named
+        raise HomeAssistantError(
+            f"Kia Access entry {entry_id!r} is not loaded (disabled, failed to set up or unknown)."
+        )
     if len(store) == 1:
         return next(iter(store.values()))
     if not store:

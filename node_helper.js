@@ -300,8 +300,19 @@ module.exports = NodeHelper.create({
     this.verifiedAccounts.add(acctKey);
     const hook = config && config.webhook;
     if (hook && hook.url && !Object.prototype.hasOwnProperty.call(this.trustedWebhook, acctKey)) {
-      this.trustedWebhook[acctKey] = { url: hook.url, method: hook.method, headers: hook.headers,
+      // The destination itself is pinned once per process (like pythonBin
+      // and the Home Assistant source): a spoofed fetch under a made-up
+      // username that still succeeds (the HA url/token are in the browser
+      // config) can't add a second, different webhook URL.
+      const first = this.trustedWebhook["*"];
+      if (first && first.url !== hook.url) {
+        Log.warn("[MMM-KiaAccess] ignoring a second webhook destination; only the first one is used");
+        return;
+      }
+      const pinned = { url: hook.url, method: hook.method, headers: hook.headers,
         events: hook.events, levels: hook.levels };
+      if (!first) this.trustedWebhook["*"] = pinned;
+      this.trustedWebhook[acctKey] = first || pinned;
     }
   },
 
