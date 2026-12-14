@@ -86,4 +86,13 @@ assert.strictEqual(n, HA.SENSORS.length);
   assert.ok(!("availability_topic" in cfg), "must not also emit the single-topic form alongside the list");
 }
 
+// kia_uvo #2160: the 30-day consumption sensor converts units in HA
+{
+  const row = HA.SENSORS.find((r) => r[1] === "power_consumption_30d");
+  assert.strictEqual(row[2].device_class, "energy_distance");
+  assert.strictEqual(row[2].suggested_display_precision, 1);
+  const soc = HA.SENSORS.find((r) => r[1] === "ev_battery_percentage");
+  assert.ok(!("suggested_display_precision" in soc[2]), "no precision unless the catalogue sets one");
+}
+
 console.log("all ha-discovery tests passed");

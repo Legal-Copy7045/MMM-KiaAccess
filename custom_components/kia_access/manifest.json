@@ -16,7 +16,7 @@
     "hyundai_kia_connect_api"
   ],
   "requirements": [
-    "hyundai_kia_connect_api==5.4.4"
+    "hyundai_kia_connect_api==5.5.3"
   ],
-  "version": "2.126.2"
+  "version": "2.127.0"
 }

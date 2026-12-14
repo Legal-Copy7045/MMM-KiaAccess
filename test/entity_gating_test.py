@@ -197,6 +197,30 @@ def test_region_specific_entities_start_disabled():
     print("-- region/model-specific catalogue entities are created disabled")
 
 
+def test_energy_consumption_device_class_and_head_unit_versions():
+    """kia_uvo #2160: the 30-day consumption sensor carries the
+    energy_distance device class (so HA can show mi/kWh or kWh/100km) with
+    one decimal; an unknown device class is dropped, not passed to HA.
+    Library 5.5.0 fills software_version and map_version (EU GSPA)."""
+    coordinator = _FakeCoordinator("EV")
+    spec = next(e for e in ENTITIES if e["key"] == "power_consumption_30d")
+    ent = sensor_mod.KiaAccessSensor(coordinator, spec)
+    assert ent.device_class == "energy_distance"
+    assert ent.native_unit_of_measurement == "Wh/km"
+    assert ent._attr_suggested_display_precision == 1
+    odd = sensor_mod.KiaAccessSensor(
+        coordinator, dict(spec, key="x", device_class="not_a_device_class"))
+    assert odd.device_class is None
+    for key in ("software_version", "map_version"):
+        s = next(e for e in ENTITIES if e["key"] == key)
+        assert s["enabled_default"] is False and s["category"] == "diagnostic", key
+    coordinator.vehicle["map_version"] = "EU 2026.05"
+    mv = sensor_mod.KiaAccessSensor(
+        coordinator, next(e for e in ENTITIES if e["key"] == "map_version"))
+    assert mv.native_value == "EU 2026.05"
+    print("-- 30-day consumption converts units; head unit versions exposed")
+
+
 def test_fuel_economy_unit_follows_the_car():
     """hyundai_kia_connect_api 5.2 translates the car's fuel-economy unit
     code (average_fuel_economy_*_unit); the sensor shows it, keeps the last
@@ -326,5 +350,6 @@ if __name__ == "__main__":
     test_numeric_booleans()
     test_capability_flags_hide_buttons()
     test_fuel_economy_unit_follows_the_car()
+    test_energy_consumption_device_class_and_head_unit_versions()
     test_tyre_pressure_kept_while_parked()
     print("all entity gating tests passed")

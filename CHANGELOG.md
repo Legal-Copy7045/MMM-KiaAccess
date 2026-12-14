@@ -7,6 +7,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 To update: HACS → Kia Access → Update, then restart Home Assistant. MagicMirror:
 `cd ~/MagicMirror/modules/MMM-KiaAccess && git pull && npm install`, then restart MagicMirror.
 
+## [2.127.0] - 2026-12-14
+
+The Kia/Hyundai library moves to 5.5.3 (the version kia_uvo 4.3.0 uses).
+
+### Added
+
+- **Head unit software and map version sensors** (off by default, under Diagnostics), for European cars that report
+  them (hyundai_kia_connect_api 5.5.0).
+
+### Changed
+
+- **The 30-day average energy consumption sensor can now be shown in other units** such as mi/kWh or kWh/100km
+  (entity settings), with one decimal place. Its stored unit stays Wh/km, so history is kept. The MagicMirror
+  module's MQTT discovery needs Home Assistant 2025.4 or later for this sensor (from kia_uvo #2160).
+
+### Fixed
+
+- **Australia: remote start on petrol and diesel cars now sends the cabin temperature**, including the LO and HI
+  settings (hyundai_kia_connect_api 5.5.0 and 5.5.3).
+- **An unrecognised unit or seat-heating code no longer breaks the whole update**; that reading just shows as unknown
+  (hyundai_kia_connect_api 5.5.3).
+- **Europe: a malformed charging power, battery temperature or consumption reading no longer breaks the update**
+  (hyundai_kia_connect_api 5.5.0).
+- **China: server errors and rate limits during sign-in are no longer reported as wrong credentials**
+  (hyundai_kia_connect_api 5.5.2).
+
 ## [2.126.2] - 2026-11-30
 
 Maintenance release: the Kia/Hyundai library moves to 5.4.4 (the version kia_uvo 4.2.1 uses).

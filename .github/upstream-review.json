@@ -1,12 +1,16 @@
 {
   "_comment": "Last upstream versions reviewed and accounted for. Updated by the weekly kia_uvo review task.",
-  "kia_uvo": "v4.2.1",
-  "hyundai_kia_connect_api": "5.4.4",
-  "reviewed_at": "2026-11-30",
+  "kia_uvo": "v4.3.0",
+  "hyundai_kia_connect_api": "5.5.3",
+  "reviewed_at": "2026-12-14",
   "open_alerts": [
     {
       "version": "hyundai_kia_connect_api 5.4.0 (kia_uvo v4.2.0)",
       "summary": "Canada EV charge schedule (#1615): our schedule_charging_and_climate / set_off_peak_charging commands are EU-region only; emailed 2026-11-23, recommended adding CA with tests."
+    },
+    {
+      "version": "kia_uvo v4.3.0 (hyundai_kia_connect_api 5.5.x)",
+      "summary": "EU push (MQTT) updates wired into kia_uvo (#1968): new enable_push option and push_connected entity, live updates instead of polling; emailed 2026-12-14, recommended building it for EU-CCI as an opt-in option after review."
     }
   ]
 }
