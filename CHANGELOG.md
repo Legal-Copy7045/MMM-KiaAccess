@@ -28,6 +28,8 @@ Live updates for European cars, and charge scheduling for Canada.
 
 - **Test data uses made-up place and zone names** throughout (Jordan's, Lakeview Garage, Hillcrest Theatre), from the
   full check's privacy review.
+- The project follows the owner's project standard 1.6.4: the shared build workflows are updated, and a full check
+  recorded for a release now covers the fixes made after it.
 
 ## [2.127.0] - 2026-12-14
 
