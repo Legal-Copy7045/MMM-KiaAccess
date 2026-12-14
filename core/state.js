@@ -145,6 +145,9 @@
     var rangeKm = num("ev_driving_range");
     if (rangeKm == null || rangeKm <= 0) rangeKm = num("total_driving_range");
 
+    var gpsLat = num("location_latitude"), gpsLon = num("location_longitude");
+    var gpsOk = gpsLat != null && gpsLon != null && Math.abs(gpsLat) <= 90 &&
+      Math.abs(gpsLon) <= 180 && !(gpsLat === 0 && gpsLon === 0);
     return {
       batteryPct: num("ev_battery_percentage"),
       rangeKm: rangeKm,
@@ -186,8 +189,9 @@
       capacityKwh: num("ev_battery_capacity"),
       serviceKm: num("next_service_distance"), // distance to the next service
       odometerKm: num("odometer"),
-      locationLat: num("location_latitude"),
-      locationLon: num("location_longitude"),
+      // A (0,0) or out-of-range position is a missing GPS fix, not a place.
+      locationLat: gpsOk ? gpsLat : null,
+      locationLon: gpsOk ? gpsLon : null,
       faults: faults, // [] = no fault lamps; names of any that are on
       powertrain: powertrain, // "ev" | "gas" | "hybrid" -- for carDiagram()'s o.powertrain
       canPlugIn: canPlugIn, // false for gas AND non-plug hybrid (HEV) -- see comment above

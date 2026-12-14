@@ -245,6 +245,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         account_poller.refcount -= 1
         if account_poller.refcount <= 0:
             hass.data.get(_ACCOUNTS_KEY, {}).pop(account_poller.account_hash, None)
+            # the first refresh may already have opened live updates
+            await account_poller.push.async_stop()
         hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
         raise
 

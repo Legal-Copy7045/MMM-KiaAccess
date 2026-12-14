@@ -252,11 +252,21 @@ async def _main():
     hass.tasks.clear()
     mine._retry_from_cache = sibling._retry_from_cache = False
     poller.last_fetched_at = _t.time() - 10
+    ap._last_read = 0.0  # as if the last push-triggered read was long ago
     vm.status_cb("car-1", "CarStatus")
     vm.status_cb("car-2", "CarStatus")  # a burst collapses into the one held push
     assert len(_later) == 1 and 45 < _later[0][0] <= 50 and not hass.tasks
     _later[0][1](None)
     assert len(hass.tasks) == 2 and mine._retry_from_cache
+    _later.clear()
+
+    # while fetches fail, last_fetched_at stays old: the last push-triggered
+    # read still holds the next push back (no Kia call every few seconds)
+    hass.tasks.clear()
+    poller.last_fetched_at = _t.time() - 600
+    vm.status_cb("car-1", "CarStatus")
+    assert len(_later) == 1 and _later[0][0] > 55 and not hass.tasks
+    _later[0][1](None)
     _later.clear()
 
     # connection changes update the entities (the "Live updates connected" sensor)
@@ -283,6 +293,13 @@ async def _main():
     # reopened by the next fetch
     await ap.async_ensure_started(_job())
     assert len(opened) == 2 and ap.running
+
+    # once the poller's last entry is gone (unloaded or failed setup), a
+    # start that was already queued doesn't open a connection
+    await ap.async_stop()
+    poller.refcount = 0
+    await ap.async_ensure_started(_job())
+    assert len(opened) == 2 and not ap.running
 
 
 asyncio.run(_main())

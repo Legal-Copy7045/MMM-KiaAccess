@@ -167,7 +167,7 @@ def evaluate(s, cfg, prev):
             active = False
         else:
             active = prev.get(reason) is True
-        emit(reason, c.get("level"), active, f"{label} low - {round(cur)}%",
+        emit(reason, c.get("level"), active, f"{label} low - {_js_round(cur)}%",
              {"pct": cur, "threshold": below})
 
     if has_battery:
@@ -206,8 +206,8 @@ def evaluate(s, cfg, prev):
         else:
             vd_active = prev.get("battery_12v_drain") is True
         emit("battery_12v_drain", c_vd.get("level"), vd_active,
-             (f"12V battery down {round(delta)}% while parked" if delta is not None else "12V battery trend"),
-             {"dropPct": round(delta) if delta is not None else None,
+             (f"12V battery down {_js_round(delta)}% while parked" if delta is not None else "12V battery trend"),
+             {"dropPct": _js_round(delta) if delta is not None else None,
               "overHours": _num(c_vd.get("overHours")) or 12})
 
     # ---- OTP / refresh-token expiry warning ----
@@ -228,7 +228,7 @@ def evaluate(s, cfg, prev):
                  # is a heuristic estimate, not a confirmed expiry.
                  if remaining > 0 else
                  "OTP enrolment is well past its assumed lifetime - if sign-in starts failing, re-run enroll.py",
-                 {"remainingDays": remaining, "ageDays": round(age)})
+                 {"remainingDays": remaining, "ageDays": _js_round(age)})
 
     # ---- unlocked ----
     # (emits active=None while driving instead of being omitted entirely, so
@@ -297,7 +297,7 @@ def evaluate(s, cfg, prev):
             target_c = 95
         complete = bool(stopped_now and soc is not None and soc >= target_c - 1)
         emit("charge_complete", c_c.get("level"), complete,
-             "Charging complete" + (f" - {round(soc)}%" if soc is not None else ""),
+             "Charging complete" + (f" - {_js_round(soc)}%" if soc is not None else ""),
              {"pct": soc, "target": target_c}, True)
 
     c_i = _check_cfg(cfg, "chargeInterrupted")
@@ -310,7 +310,7 @@ def evaluate(s, cfg, prev):
         gap = _num(c_i.get("minGapPct")) if c_i.get("minGapPct") is not None else 3
         interrupted = bool(stopped_now and s.get("plugged") is True and soc is not None and soc < target_i - gap)
         emit("charge_interrupted", c_i.get("level"), interrupted,
-             "Charging stopped early" + (f" - {round(soc)}%" if soc is not None else ""),
+             "Charging stopped early" + (f" - {_js_round(soc)}%" if soc is not None else ""),
              {"pct": soc, "target": target_i}, True)
 
     # ---- charging started (one-shot: reassurance it plugged in OK) ----
@@ -319,7 +319,7 @@ def evaluate(s, cfg, prev):
         started_now = prev.get("_charging") is not True and s.get("charging") is True
         kw = _num(s.get("chargeKw"))
         emit("charging_started", c_cs.get("level"), bool(started_now),
-             "Charging started" + (f" - {round(kw * 10) / 10} kW" if kw else ""),
+             "Charging started" + (f" - {_js_round(kw * 10) / 10} kW" if kw else ""),
              {"kw": kw, "pct": soc}, True)
 
     # ---- next service due ----
@@ -330,8 +330,8 @@ def evaluate(s, cfg, prev):
         due_active = None if sv_km is None else sv_km <= below_km
         dist = (
             None if sv_km is None
-            else f"{round(sv_km)} km" if s.get("units") == "metric"
-            else f"{round(sv_km * 0.621371)} mi"
+            else f"{_js_round(sv_km)} km" if s.get("units") == "metric"
+            else f"{_js_round(sv_km * 0.621371)} mi"
         )
         emit("service_due", c_sv.get("level"), due_active,
              "Service not due" if due_active is not True
@@ -378,10 +378,10 @@ def evaluate(s, cfg, prev):
         else:
             mv_active = prev.get("unexpected_move") is True
         emit("unexpected_move", c_mv.get("level"), mv_active,
-             (f"Vehicle moved {round(mk) if mk >= 1 else round(mk * 1000)}"
+             (f"Vehicle moved {_js_round(mk) if mk >= 1 else _js_round(mk * 1000)}"
               f"{' km' if mk >= 1 else ' m'} while parked and off")
              if (mk is not None and mk >= thr) else "Parked position steady",
-             {"movedKm": round(mk * 100) / 100 if mk is not None else None})
+             {"movedKm": _js_round(mk * 100) / 100 if mk is not None else None})
 
     # ---- not enough range to get home ----
     c_gh = _check_cfg(cfg, "cantGetHome")
@@ -414,7 +414,7 @@ def evaluate(s, cfg, prev):
                   f"~{_dist_text(usable, s.get('units'))} usable")
                  if slack < 0 else
                  f"Range getting tight for the drive home — ~{_dist_text(slack, s.get('units'))} slack",
-                 {"homeKm": round(d_home), "usableKm": round(usable), "needKm": round(need)})
+                 {"homeKm": _js_round(d_home), "usableKm": _js_round(usable), "needKm": _js_round(need)})
 
     # An unknown charging sample carries the last known state forward
     # instead of erasing it (see conditions.js).

@@ -21,8 +21,10 @@ supports; built and tested on a Kia EV9 (Kia USA).
 - **Remote control** (HA) — lock, climate / preconditioning, charge start-stop
   and limits, charge-port, flash / honk, as native `lock` / `climate` /
   `number` / `switch` / `select` entities.
-- **Kinder to the 12V battery** — reads Kia's server-side cache by default;
-  live wake-ups are opt-in and time-boxed.
+- **Kinder to the 12V battery** — Home Assistant reads Kia's server-side cache
+  by default and live wake-ups are opt-in; every wake-up is time-boxed. (The
+  standalone MagicMirror module wakes the car by default — set `refresh: false`
+  to read the cache.)
 - **Edge-triggered alerts** — left unlocked, door open, battery low, 12V drain,
   charge complete / interrupted, tow / theft, "can't get home" — as
   `kia_access_alert` events (HA) or on-screen notifications + webhook (mirror).
@@ -74,9 +76,9 @@ with your HA URL + token. No Kia credentials, no OTP, no Python needed.
 ### Fresh readings vs. the 12V battery
 
 The app can either **wake the car** for live data, or read the **cached values
-Kia / Hyundai already hold** (default — which costs the car nothing in battery
-power). Repeatedly waking a parked car flattens its 12V battery in the cold, so
-cached reads are the safe default. If the live wake-up is selected, it is
+Kia / Hyundai already hold** (which costs the car nothing in battery power).
+Repeatedly waking a parked car flattens its 12V battery in the cold, so cached
+reads are the Home Assistant default. If the live wake-up is selected, it is
 time-boxed and falls back to the cache.
 - **HA** — *Configure → Poll the car directly*: off (default) = cache only.
   When it's on, *Minimum time between wake-ups* (e.g. 1440 = once a day) and
@@ -89,7 +91,8 @@ time-boxed and falls back to the cache.
   `binary_sensor.<v>_live_updates_connected` shows whether the connection is
   up. Turn it off under *Configure → Advanced polling → Live updates*. Other
   regions don't offer this, so they poll as before.
-- **MagicMirror mode B** — `refresh: false` = cache. Mode C leaves this to HA.
+- **MagicMirror mode B** — `refresh: true` (the default) wakes the car on each
+  poll; `refresh: false` = cache. Mode C leaves this to HA.
 
 ---
 

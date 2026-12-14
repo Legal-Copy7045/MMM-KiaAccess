@@ -164,6 +164,9 @@ def build_state(flat, opts=None):
     if range_km is None or range_km <= 0:
         range_km = _num(f, "total_driving_range")
 
+    gps_lat, gps_lon = _num(f, "location_latitude"), _num(f, "location_longitude")
+    gps_ok = (gps_lat is not None and gps_lon is not None and abs(gps_lat) <= 90
+              and abs(gps_lon) <= 180 and not (gps_lat == 0 and gps_lon == 0))
     return {
         "batteryPct": _num(f, "ev_battery_percentage"),
         "rangeKm": range_km,
@@ -204,8 +207,9 @@ def build_state(flat, opts=None):
         "capacityKwh": _num(f, "ev_battery_capacity"),
         "serviceKm": _num(f, "next_service_distance"),
         "odometerKm": _num(f, "odometer"),
-        "locationLat": _num(f, "location_latitude"),
-        "locationLon": _num(f, "location_longitude"),
+        # A (0,0) or out-of-range position is a missing GPS fix, not a place.
+        "locationLat": gps_lat if gps_ok else None,
+        "locationLon": gps_lon if gps_ok else None,
         "faults": faults,
         "powertrain": powertrain,
         "canPlugIn": can_plug_in,

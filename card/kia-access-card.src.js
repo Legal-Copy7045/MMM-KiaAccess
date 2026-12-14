@@ -121,7 +121,9 @@
     "background:var(--secondary-background-color,#e5e5e5);color:var(--primary-text-color,#212121)}" +
     // phones: every control at least 44x44 px (Apple/Google touch-target size)
     "@media (max-width:600px){" +
-    ".ka-btns{gap:8px}" +
+    // equal two-column buttons, so a row never leaves one button stranded
+    ".ka-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}" +
+    ".ka-btns button{justify-content:center;text-align:center}" +
     ".ka-btns button,.ka-clim-go button{min-height:44px;padding:10px 16px}" +
     ".ka-step button{width:44px;height:44px}" +
     ".ka-toggles label{min-height:44px;box-sizing:border-box;padding:6px 12px}" +
@@ -153,9 +155,18 @@
     tire_pressure_rear_left: 1, tire_pressure_rear_right: 1
   };
 
+  // Booleans in words that can't be misread: doors and windows Open/Closed,
+  // the lock Locked/Unlocked; anything else Yes/No.
+  var OPENING = { door: 1, window: 1, opening: 1, garage_door: 1 };
+  var BOOL_WORDS = { is_locked: ["Locked", "Unlocked"] };
+  CATALOGUE.forEach(function (e) {
+    if (OPENING[e.device_class] && !BOOL_WORDS[e.key]) BOOL_WORDS[e.key] = ["Open", "Closed"];
+  });
+
   function fmt(key, value, imperial) {
-    if (value === true || value === "true") return "Yes";
-    if (value === false || value === "false") return "No";
+    var words = BOOL_WORDS[key] || ["Yes", "No"];
+    if (value === true || value === "true") return words[0];
+    if (value === false || value === "false") return words[1];
     if (value == null || value === "" || value === "null") return "—";
     var u = UNIT[key];
     var numeric = typeof value === "number" || /^-?\d+(\.\d+)?$/.test(value);
@@ -246,7 +257,8 @@
     switch (key) {
       case "lock": return st.locked === true;
       case "unlock": return st.locked === false;
-      case "start_charge": return st.charging === true;
+      // an unplugged car can't start charging
+      case "start_charge": return st.charging === true || st.plugged === false;
       case "stop_charge": return st.charging === false;
       case "open_charge_port": return portOpen === true;
       case "close_charge_port": return portOpen === false;

@@ -339,6 +339,9 @@ g.KiaAccessCommands={
     var rangeKm = num("ev_driving_range");
     if (rangeKm == null || rangeKm <= 0) rangeKm = num("total_driving_range");
 
+    var gpsLat = num("location_latitude"), gpsLon = num("location_longitude");
+    var gpsOk = gpsLat != null && gpsLon != null && Math.abs(gpsLat) <= 90 &&
+      Math.abs(gpsLon) <= 180 && !(gpsLat === 0 && gpsLon === 0);
     return {
       batteryPct: num("ev_battery_percentage"),
       rangeKm: rangeKm,
@@ -380,8 +383,9 @@ g.KiaAccessCommands={
       capacityKwh: num("ev_battery_capacity"),
       serviceKm: num("next_service_distance"), // distance to the next service
       odometerKm: num("odometer"),
-      locationLat: num("location_latitude"),
-      locationLon: num("location_longitude"),
+      // A (0,0) or out-of-range position is a missing GPS fix, not a place.
+      locationLat: gpsOk ? gpsLat : null,
+      locationLon: gpsOk ? gpsLon : null,
       faults: faults, // [] = no fault lamps; names of any that are on
       powertrain: powertrain, // "ev" | "gas" | "hybrid" -- for carDiagram()'s o.powertrain
       canPlugIn: canPlugIn, // false for gas AND non-plug hybrid (HEV) -- see comment above
@@ -3332,7 +3336,9 @@ g.KiaAccessCommands={
     "background:var(--secondary-background-color,#e5e5e5);color:var(--primary-text-color,#212121)}" +
     // phones: every control at least 44x44 px (Apple/Google touch-target size)
     "@media (max-width:600px){" +
-    ".ka-btns{gap:8px}" +
+    // equal two-column buttons, so a row never leaves one button stranded
+    ".ka-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}" +
+    ".ka-btns button{justify-content:center;text-align:center}" +
     ".ka-btns button,.ka-clim-go button{min-height:44px;padding:10px 16px}" +
     ".ka-step button{width:44px;height:44px}" +
     ".ka-toggles label{min-height:44px;box-sizing:border-box;padding:6px 12px}" +
@@ -3364,9 +3370,18 @@ g.KiaAccessCommands={
     tire_pressure_rear_left: 1, tire_pressure_rear_right: 1
   };
 
+  // Booleans in words that can't be misread: doors and windows Open/Closed,
+  // the lock Locked/Unlocked; anything else Yes/No.
+  var OPENING = { door: 1, window: 1, opening: 1, garage_door: 1 };
+  var BOOL_WORDS = { is_locked: ["Locked", "Unlocked"] };
+  CATALOGUE.forEach(function (e) {
+    if (OPENING[e.device_class] && !BOOL_WORDS[e.key]) BOOL_WORDS[e.key] = ["Open", "Closed"];
+  });
+
   function fmt(key, value, imperial) {
-    if (value === true || value === "true") return "Yes";
-    if (value === false || value === "false") return "No";
+    var words = BOOL_WORDS[key] || ["Yes", "No"];
+    if (value === true || value === "true") return words[0];
+    if (value === false || value === "false") return words[1];
     if (value == null || value === "" || value === "null") return "—";
     var u = UNIT[key];
     var numeric = typeof value === "number" || /^-?\d+(\.\d+)?$/.test(value);
@@ -3457,7 +3472,8 @@ g.KiaAccessCommands={
     switch (key) {
       case "lock": return st.locked === true;
       case "unlock": return st.locked === false;
-      case "start_charge": return st.charging === true;
+      // an unplugged car can't start charging
+      case "start_charge": return st.charging === true || st.plugged === false;
       case "stop_charge": return st.charging === false;
       case "open_charge_port": return portOpen === true;
       case "close_charge_port": return portOpen === false;

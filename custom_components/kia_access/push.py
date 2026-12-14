@@ -4,7 +4,9 @@ The library keeps an MQTT connection open and calls back when a car reports
 new status. Each callback makes every coordinator for the account read Kia's
 server cache, which the car has just updated -- never a wake-up, whatever
 "poll the car directly" says -- at most once per PUSH_REFRESH_MIN_SEC; a push
-inside that window is held until it ends, not dropped. Owned by the
+inside that window is held until it ends, not dropped. The window counts
+from the last fetch or push-triggered read, whether it worked or not, so a
+failing account isn't asked again every few seconds. Owned by the
 account's AccountPoller (see account_poll.py).
 """
 from __future__ import annotations
@@ -31,6 +33,11 @@ class AccountPush:
         self._lock = asyncio.Lock()
         self._held = None  # the timer for a push held by the throttle
         self._stopped = False
+        self._last_read = 0.0  # when a push last triggered a cache read
+
+    def _in_use(self) -> bool:
+        # the poller is dropped once its last entry unloads (or fails setup)
+        return getattr(self.poller, "refcount", 1) > 0
 
     @property
     def running(self) -> bool:
@@ -51,7 +58,7 @@ class AccountPush:
         if self._vm is not None or not kia_client.push_supported(job):
             return
         async with self._lock:
-            if self._vm is not None:
+            if self._vm is not None or not self._in_use():
                 return
             self._stopped = False
             try:
@@ -62,7 +69,7 @@ class AccountPush:
                 return
             if vm is None:
                 return
-            if self._stopped:  # stopped while it was starting
+            if self._stopped or not self._in_use():  # stopped while starting
                 await self.hass.async_add_executor_job(kia_client.stop_push, vm)
                 return
             self._vm = vm
@@ -93,7 +100,8 @@ class AccountPush:
     def _push_received(self) -> None:
         if self._vm is None or self._held is not None:
             return
-        wait = PUSH_REFRESH_MIN_SEC - (time.time() - self.poller.last_fetched_at)
+        last = max(self.poller.last_fetched_at, self._last_read)
+        wait = PUSH_REFRESH_MIN_SEC - (time.time() - last)
         if wait > 0:
             from homeassistant.helpers.event import async_call_later
             self._held = async_call_later(self.hass, wait, self._release_held)
@@ -106,6 +114,7 @@ class AccountPush:
             self._refresh_from_cache()
 
     def _refresh_from_cache(self) -> None:
+        self._last_read = time.time()
         for coordinator in self._coordinators():
             # the one-shot "read the cache" flag: this refresh never wakes the car
             coordinator._retry_from_cache = True  # noqa: SLF001

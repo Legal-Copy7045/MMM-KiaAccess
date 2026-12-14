@@ -603,7 +603,9 @@ def _save_token(token_file, vm, enrolled_at, account_hash=None):
     # sibling .tmp file first and only replacing the real file with an
     # atomic os.replace() means the real file is always either the old
     # complete token or the new complete one, never a partial write.
-    tmp = token_file + ".tmp"
+    # A per-process name, so two bridges for the same account (two module
+    # blocks, one per car) can't truncate or rename each other's file.
+    tmp = f"{token_file}.{os.getpid()}.{os.urandom(4).hex()}.tmp"
     try:
         tok = vm.token.to_dict()
         tok["enrolled_at"] = enrolled_at or datetime.datetime.now(
@@ -619,7 +621,7 @@ def _save_token(token_file, vm, enrolled_at, account_hash=None):
         # latter briefly leaves the refresh token world/group-readable
         # (whatever the umask allows) between the write and the chmod call --
         # a real window on every token rotation, not just at enrollment.
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             json.dump(tok, fh, indent=2, default=str)
         os.chmod(tmp, stat.S_IRUSR | stat.S_IWUSR)

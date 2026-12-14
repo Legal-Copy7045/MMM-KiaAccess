@@ -520,9 +520,15 @@ const { freshHelper, tmpCacheDir } = require("./fresh-node-helper.js");
   helper.promServers = { 9110: { removeSnapshot: (vin) => removed.push(vin) } };
 
   const config = {
+    region: "EU", brand: "KIA", username: "casey@example.invalid",
     mqtt: { enabled: true, url: "mqtt://broker", topicPrefix: "kia/ev9" },
     exporter: { prometheus: { enabled: true, port: 9110 } }
   };
+  // an account that never completed a fetch: nothing is published anywhere
+  helper._retireVehicle(config, "VIN_B");
+  assert.deepStrictEqual(published, []);
+  assert.deepStrictEqual(removed, []);
+  helper._markVerified(config);
   helper._retireVehicle(config, "VIN_B");
   assert.deepStrictEqual(published, [
     { topic: "kia/ev9/VIN_B/status", payload: "offline", opts: { retain: true } }
