@@ -32,8 +32,8 @@ Live updates for European cars, and charge scheduling for Canada.
   recorded for a release now covers the fixes made after it.
 - **Card:** doors and windows read *Open* / *Closed* and the lock *Locked* / *Unlocked* instead of Yes/No; an unplugged
   car no longer offers *Start charging*; on phones the action buttons sit in an even two-column grid.
-- The README now says plainly that the standalone MagicMirror module wakes the car by default (`refresh: true`);
-  Home Assistant reads the cache by default.
+- **MagicMirror: the module no longer wakes the car by default.** `refresh` now defaults to `false` (Kia's cached
+  copy), like Home Assistant; set `refresh: true` in config.js to keep waking the car on every poll.
 
 ### Fixed
 

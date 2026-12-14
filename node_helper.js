@@ -722,7 +722,7 @@ module.exports = NodeHelper.create({
       // wake only the configured car(s): with no wakeVin(s) kia_client wakes
       // just `vin`, and in rotate mode just the listed vehicles
       wakeVins: rotating ? config.vehicles.map((v) => String((v && v.vin) || "")).filter(Boolean) : undefined,
-      refresh: config.refresh !== false,
+      refresh: config.refresh === true, // waking the car is opt-in
       geocode: config.geocode === true,
       // honour an explicit 0 (cache-only) — don't let `|| 45` clobber it
       forceRefreshTimeout:
