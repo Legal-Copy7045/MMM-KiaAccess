@@ -7,6 +7,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 To update: HACS → Kia Access → Update, then restart Home Assistant. MagicMirror:
 `cd ~/MagicMirror/modules/MMM-KiaAccess && git pull && npm install`, then restart MagicMirror.
 
+## [2.128.1] - 2026-12-21
+
+Library update from the weekly upstream review.
+
+### Changed
+
+- Updated the Kia/Hyundai library (hyundai_kia_connect_api) from 5.5.3 to 5.5.5, matching kia_uvo 4.3.1.
+
+### Fixed
+
+- Europe: when Kia's sign-in servers have an outage (an HTTP 5xx error), this is now reported as a temporary server
+  problem instead of a wrong password. Kia Access retries it on the normal schedule without counting it towards the
+  repeated-login-failure pause, and a stored session is no longer thrown away for a full sign-in during the outage
+  (library 5.5.4).
+- Brazil: a rejected PIN now shows the reason Hyundai's server gave instead of a bare HTTP error (library 5.5.5).
+
 ## [2.128.0] - 2026-12-14
 
 Live updates for European cars, and charge scheduling for Canada.
