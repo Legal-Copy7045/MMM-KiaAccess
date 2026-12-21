@@ -2179,4 +2179,47 @@ _strings = json.load(open(os.path.join(ROOT, "custom_components/kia_access/strin
 assert "auth_password_long" in _strings["config"]["error"]
 print("config flow: long EU passwords get the 20-character hint")
 
+# --- async_unload_entry(): unloading one car of a multi-car account keeps the
+# account's shared live-update connection open for the others; only the last
+# entry closes it (full check 2.128.1 BUG-001) ---
+class _FakePush:
+    def __init__(self):
+        self.stops = 0
+
+    async def async_stop(self):
+        self.stops += 1
+
+
+class _UnloadEntries:
+    async def async_unload_platforms(self, entry, platforms):
+        return True
+
+
+class _FakeServices:
+    def async_remove(self, domain, service):
+        pass
+
+
+_shared = type("P", (), {})()
+_shared.push = _FakePush()
+_shared.refcount = 2
+_shared.account_hash = "acct"
+_unload_hass = type("H", (), {})()
+_unload_hass.config_entries = _UnloadEntries()
+_unload_hass.services = _FakeServices()
+_unload_hass.data = {
+    init.DOMAIN: {
+        "car1": type("C", (), {"account_poller": _shared})(),
+        "car2": type("C", (), {"account_poller": _shared})(),
+    },
+    init._ACCOUNTS_KEY: {"acct": _shared},
+}
+asyncio.run(init.async_unload_entry(_unload_hass, type("E", (), {"entry_id": "car1"})()))
+assert _shared.push.stops == 0, "unloading one car must not close the account's live updates"
+assert "acct" in _unload_hass.data[init._ACCOUNTS_KEY]
+asyncio.run(init.async_unload_entry(_unload_hass, type("E", (), {"entry_id": "car2"})()))
+assert _shared.push.stops == 1, "the last entry closes the live-update connection"
+assert "acct" not in _unload_hass.data[init._ACCOUNTS_KEY]
+print("unload: live updates stay open until the account's last car unloads")
+
 print("ha_import_check: ok")

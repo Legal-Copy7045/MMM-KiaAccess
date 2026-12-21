@@ -9,7 +9,7 @@ To update: HACS → Kia Access → Update, then restart Home Assistant. MagicMir
 
 ## [2.128.1] - 2026-12-21
 
-Library update from the weekly upstream review.
+Library update from the weekly upstream review, and fixes from the full check.
 
 ### Changed
 
@@ -22,6 +22,19 @@ Library update from the weekly upstream review.
   repeated-login-failure pause, and a stored session is no longer thrown away for a full sign-in during the outage
   (library 5.5.4).
 - Brazil: a rejected PIN now shows the reason Hyundai's server gave instead of a bare HTTP error (library 5.5.5).
+- Home Assistant, accounts with several cars: reloading one car (for example after changing its options) no longer
+  disconnects live updates for the other cars on the same account. The connection now closes only when the account's
+  last car is unloaded.
+- Home Assistant: a live update that arrives while Home Assistant is shutting down no longer raises an error in the
+  live-update connection.
+- The reachable-destinations drive time is now rounded the same way in Home Assistant as on the mirror (half a minute
+  rounds up).
+
+### Security
+
+- MagicMirror: on a mirror with no webhook configured, a device on the network can no longer add a webhook by sending
+  its own fetch request. The webhook is now fixed by the first account that fetches successfully, including "no
+  webhook". If you run several module blocks, give each of them the same webhook settings.
 
 ## [2.128.0] - 2026-12-14
 

@@ -311,21 +311,29 @@ module.exports = NodeHelper.create({
       { mqtt: (config && config.mqtt) || null, exporter: (config && config.exporter) || null },
       "mqtt/exporter");
     const hook = config && config.webhook;
-    if (hook && hook.url && !Object.prototype.hasOwnProperty.call(this.trustedWebhook, acctKey)) {
-      // The destination itself is pinned once per process (like pythonBin
-      // and the Home Assistant source): a spoofed fetch under a made-up
-      // username that still succeeds (the HA url/token are in the browser
-      // config) can't add a second, different webhook URL.
-      const first = this.trustedWebhook["*"];
-      if (first && first.url !== hook.url) {
-        Log.warn("[MMM-KiaAccess] ignoring a second webhook destination; only the first one is used");
-        return;
-      }
-      const pinned = { url: hook.url, method: hook.method, headers: hook.headers,
-        events: hook.events, levels: hook.levels };
-      if (!first) this.trustedWebhook["*"] = pinned;
-      this.trustedWebhook[acctKey] = first || pinned;
+    const hasHook = !!(hook && hook.url);
+    // The destination is pinned once per process (like pythonBin and the
+    // Home Assistant source) from the FIRST verified account -- including
+    // "no webhook" when that account has none. Otherwise a spoofed fetch
+    // under a made-up username that still succeeds (the HA url/token are in
+    // the browser config) could set the only webhook on a mirror that never
+    // had one, or add a second, different one.
+    if (!Object.prototype.hasOwnProperty.call(this.trustedWebhook, "*")) {
+      this.trustedWebhook["*"] = hasHook
+        ? { url: hook.url, method: hook.method, headers: hook.headers, events: hook.events, levels: hook.levels }
+        : null;
     }
+    if (!hasHook || Object.prototype.hasOwnProperty.call(this.trustedWebhook, acctKey)) return;
+    const first = this.trustedWebhook["*"];
+    if (!first) {
+      Log.warn("[MMM-KiaAccess] ignoring a webhook: the first account to fetch had none (give every module block the same webhook)");
+      return;
+    }
+    if (first.url !== hook.url) {
+      Log.warn("[MMM-KiaAccess] ignoring a second webhook destination; only the first one is used");
+      return;
+    }
+    this.trustedWebhook[acctKey] = first;
   },
 
   // The MQTT and exporter settings to use for this config: the pinned ones,

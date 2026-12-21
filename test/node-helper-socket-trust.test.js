@@ -126,6 +126,28 @@ for (const bad of ["\\\\fileserver\\share\\python.exe", "//fileserver/share/pyth
     webhook.post = realPost;
   }
 }
+// full check 2.128.1 SEC-001: on a mirror with no webhook, a spoofed fetch
+// that succeeds under a made-up username can't set one
+{
+  const helper = freshHelper(tmpCacheDir());
+  const posts = [];
+  const realPost = webhook.post;
+  webhook.post = (url, body, opts) => { posts.push(url + " " + opts.method); return Promise.resolve(200); };
+  const ev = { events: [{ type: "alert", reason: "unlocked", level: "warning" }] };
+  try {
+    const own = Object.assign({}, base, { username: "casey@example.invalid" });
+    helper.onPayload(helper.identifierFor(own), own, { vehicle: { VIN: "VIN1" }, _meta: {} });
+    const spoofHook = { enabled: true, url: "http://10.0.0.5:8080/admin/delete", method: "DELETE",
+      headers: { "X-Any": "1" }, events: ["unlocked"] };
+    const spoof = Object.assign({}, base, { username: "spoof@example.invalid", webhook: spoofHook });
+    helper.onPayload(helper.identifierFor(spoof), spoof, { vehicle: { VIN: "VIN2" }, _meta: {} });
+    helper.handleWebhook(Object.assign({ region: "USA", brand: "KIA", username: "spoof@example.invalid",
+      webhook: spoofHook }, ev));
+    assert.deepStrictEqual(posts, [], "a mirror with no webhook never gets one from a later fetch");
+  } finally {
+    webhook.post = realPost;
+  }
+}
 {
   // the log line for a failed webhook carries scheme and host only
   const src = fs.readFileSync(path.join(__dirname, "..", "node_helper.js"), "utf8");
