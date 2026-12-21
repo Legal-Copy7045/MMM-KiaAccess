@@ -443,11 +443,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # last-fetch cache) sitting in hass.data forever
         poller = getattr(coordinator, "account_poller", None)
         if poller is not None:
-            # a reload (options changed) or removal: close the live-update
-            # connection; the next successful fetch reopens it if wanted
-            await poller.push.async_stop()
             poller.refcount -= 1
             if poller.refcount <= 0:
+                # the last entry of this account: close the live-update
+                # connection (other cars on the account still use it until then)
+                await poller.push.async_stop()
                 hass.data.get(_ACCOUNTS_KEY, {}).pop(poller.account_hash, None)
         if not hass.data.get(DOMAIN):
             for spec in COMMANDS:

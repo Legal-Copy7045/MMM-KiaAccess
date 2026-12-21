@@ -91,10 +91,18 @@ class AccountPush:
 
     # --- library callbacks: these run on the library's own thread ---------
     def _on_status(self, vehicle_id, topic) -> None:
-        self.hass.loop.call_soon_threadsafe(self._push_received)
+        self._call_on_loop(self._push_received)
 
     def _on_connection(self, connected) -> None:
-        self.hass.loop.call_soon_threadsafe(self._update_entities)
+        self._call_on_loop(self._update_entities)
+
+    def _call_on_loop(self, func) -> None:
+        # the event loop may already be closed (Home Assistant shutting down):
+        # never let that raise inside the library's own thread
+        try:
+            self.hass.loop.call_soon_threadsafe(func)
+        except RuntimeError:
+            pass
 
     # --- on the event loop --------------------------------------------------
     def _push_received(self) -> None:

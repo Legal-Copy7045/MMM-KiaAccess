@@ -111,7 +111,7 @@ def poi_status(lat, lon, pois, reach_km, trip=None):
                 "marginKm": (reach_km - km) if reach_km is not None else None,
                 "bearing": bearing_deg(lat, lon, float(p["lat"]), float(p["lon"])),
                 "arrivalPct": arrival_pct,
-                "durationMin": round((km * road) / avg_kmh * 60),
+                "durationMin": math.floor((km * road) / avg_kmh * 60 + 0.5),  # Math.round, as in core/range.js
             }
         )
     out.sort(key=lambda x: x["km"])

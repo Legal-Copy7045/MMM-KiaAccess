@@ -74,4 +74,15 @@ assert s["reachKm"] == s["roundTripKm"]
 assert s["pois"][0]["name"] == "Work"
 assert isinstance(s["circle"], list) and len(s["circle"]) > 10
 
+# durationMin rounds half up, like Math.round in core/range.js (full check
+# 2.128.1 BUG-004): 2.5 min must give 3, not Python round()'s 2
+_real_hav = R.haversine_km
+R.haversine_km = lambda *a: 2.5
+try:
+    p = R.poi_status(1, 1, [{"name": "Hillcrest", "lat": 2, "lon": 2}], 100,
+                     {"roadFactor": 1, "avgKmh": 60})
+    assert p[0]["durationMin"] == 3, p[0]["durationMin"]
+finally:
+    R.haversine_km = _real_hav
+
 print("all range tests passed")

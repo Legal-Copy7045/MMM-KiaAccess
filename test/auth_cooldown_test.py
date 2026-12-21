@@ -54,6 +54,9 @@ class _FakeVehicleManager:
         _CONTROL["calls"] += 1
         if _CONTROL["fail"] == "network":
             raise ConnectionError("simulated: DNS lookup failed")
+        if _CONTROL["fail"] == "server-5xx":
+            # library >= 5.5.4: an HTTP 5xx during the Europe CCI sign-in
+            raise _ServiceTemporaryUnavailable("Signin failed: HTTP 503")
         if _CONTROL["fail"] == "api-reject":
             # how Hyundai/Genesis USA reject a bad password: a plain APIError
             raise _APIError("Login failed: Invalid credentials")
@@ -86,6 +89,8 @@ _exceptions_mod.AuthenticationError = _AuthenticationError
 _APIError = type("APIError", (Exception,), {})
 _exceptions_mod.APIError = _APIError
 _exceptions_mod.RateLimitingError = type("RateLimitingError", (_exceptions_mod.APIError,), {})
+_ServiceTemporaryUnavailable = type("ServiceTemporaryUnavailable", (_APIError,), {})
+_exceptions_mod.ServiceTemporaryUnavailable = _ServiceTemporaryUnavailable
 sys.modules["hyundai_kia_connect_api"] = _fake_pkg
 sys.modules["hyundai_kia_connect_api.Token"] = _token_mod
 sys.modules["hyundai_kia_connect_api.exceptions"] = _exceptions_mod
@@ -421,6 +426,23 @@ with tempfile.TemporaryDirectory() as tmpdir:
             raise AssertionError(f"a network error must not trip the cooldown: {e}")
         _NOW["t"] += 5
     assert K._load_auth_state(K._auth_state_file(JOB)) == {}, "network errors must not be recorded"
+    _CONTROL["fail"] = False
+
+# ---- a Kia server error (HTTP 5xx) during sign-in is transient, not a
+# rejected login: never recorded, never trips the cooldown ----
+with tempfile.TemporaryDirectory() as tmpdir:
+    _reset(tmpdir)
+    _CONTROL["fail"] = "server-5xx"
+    for _ in range(K.AUTH_FAILURE_THRESHOLD + 2):
+        try:
+            K.connect(JOB)
+            raise AssertionError("connect() should have raised")
+        except _ServiceTemporaryUnavailable:
+            pass
+        except K.ClientError as e:
+            raise AssertionError(f"a server error must not trip the cooldown: {e}")
+        _NOW["t"] += 5
+    assert K._load_auth_state(K._auth_state_file(JOB)) == {}, "server errors must not be recorded"
     _CONTROL["fail"] = False
 
 # ---- a login rejected with a plain APIError (Hyundai/Genesis USA, most Kia
