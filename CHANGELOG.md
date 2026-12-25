@@ -7,6 +7,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 To update: HACS → Kia Access → Update, then restart Home Assistant. MagicMirror:
 `cd ~/MagicMirror/modules/MMM-KiaAccess && git pull && npm install`, then restart MagicMirror.
 
+## [2.128.2] - 2026-12-25
+
+The mirror now says why it can't reach Home Assistant.
+
+### Fixed
+
+- **MagicMirror, Home Assistant source:** when the mirror can't connect to Home Assistant it used to show only
+  Node's "fetch failed". It now shows the reason in plain words and its code, such as *connection refused*, *host
+  not found*, *network unreachable* or *Home Assistant's certificate has expired*. The message is also short enough
+  not to wrap across the screen.
+
 ## [2.128.1] - 2026-12-21
 
 Library update from the weekly upstream review, and fixes from the full check.

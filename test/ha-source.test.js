@@ -259,5 +259,21 @@ function mockFetch(routes) {
     delete global.WebSocket;
   }
 
+  // a connection failure names the real reason, not Node's bare "fetch failed"
+  {
+    const failWith = (cause) => async () => { throw new TypeError("fetch failed", { cause }); };
+    const ha = { url: "http://ha.local:8123", token: "T", entity: "sensor.kia_ev9_status" };
+    global.fetch = failWith(Object.assign(new Error("connect ECONNREFUSED 192.0.2.10:8123"), { code: "ECONNREFUSED" }));
+    await assert.rejects(() => fetchFromHA(ha), /can't reach Home Assistant: connection refused .*\[ECONNREFUSED\]/);
+    global.fetch = failWith(Object.assign(new Error("getaddrinfo ENOTFOUND ha.local"), { code: "ENOTFOUND" }));
+    await assert.rejects(() => fetchFromHA(ha), /host not found .*\[ENOTFOUND\]/);
+    global.fetch = failWith({ cause: { code: "CERT_HAS_EXPIRED", message: "certificate has expired" } });
+    await assert.rejects(() => fetchFromHA(ha), /certificate has expired \[CERT_HAS_EXPIRED\]/);
+    global.fetch = failWith(Object.assign(new Error("something odd"), { code: "EWEIRD" }));
+    await assert.rejects(() => fetchFromHA(ha), /something odd \[EWEIRD\]/);
+    global.fetch = failWith(undefined);
+    await assert.rejects(() => fetchFromHA(ha), /can't reach Home Assistant: fetch failed/);
+  }
+
   console.log("all ha-source tests passed");
 })();

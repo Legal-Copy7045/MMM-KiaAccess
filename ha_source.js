@@ -35,6 +35,35 @@ const SKIP_ATTRS = new Set([
 
 const HTTP_TIMEOUT_MS = 20000;
 
+// Node's fetch() only says "fetch failed"; the real reason (connection
+// refused, unknown host, an expired certificate) is in err.cause. Plain words
+// first, then the code, so the mirror tells you what to fix.
+const NETWORK_REASONS = {
+  ECONNREFUSED: "connection refused (is Home Assistant running at that address and port?)",
+  ENOTFOUND: "host not found (check homeassistant.url, or give Home Assistant a fixed address)",
+  EAI_AGAIN: "name lookup failed (DNS or network down?)",
+  EHOSTUNREACH: "host unreachable (wrong address, or the mirror is off the network)",
+  ENETUNREACH: "network unreachable (the mirror is off the network)",
+  ETIMEDOUT: "connection timed out (wrong address, or a firewall)",
+  ECONNRESET: "connection reset",
+  CERT_HAS_EXPIRED: "Home Assistant's certificate has expired",
+  DEPTH_ZERO_SELF_SIGNED_CERT: "self-signed certificate not trusted",
+  SELF_SIGNED_CERT_IN_CHAIN: "self-signed certificate not trusted",
+  ERR_TLS_CERT_ALTNAME_INVALID: "the certificate doesn't match this address",
+  UNABLE_TO_VERIFY_LEAF_SIGNATURE: "certificate can't be verified"
+};
+
+function networkReason(err) {
+  let cause = err && err.cause;
+  // undici sometimes nests the system error one level deeper
+  if (cause && !cause.code && cause.cause) cause = cause.cause;
+  const code = cause && cause.code;
+  if (code && NETWORK_REASONS[code]) return NETWORK_REASONS[code] + " [" + code + "]";
+  if (code) return (cause.message || code) + " [" + code + "]";
+  if (cause && cause.message) return cause.message;
+  return err && err.message ? err.message : String(err);
+}
+
 async function haGet(base, token, urlPath) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), HTTP_TIMEOUT_MS);
@@ -46,9 +75,9 @@ async function haGet(base, token, urlPath) {
     });
   } catch (err) {
     if (err && err.name === "AbortError") {
-      throw new Error("HA " + urlPath + " timed out after " + HTTP_TIMEOUT_MS / 1000 + "s");
+      throw new Error("Home Assistant didn't answer within " + HTTP_TIMEOUT_MS / 1000 + "s");
     }
-    throw new Error("HA " + urlPath + " -> " + (err && err.message ? err.message : String(err)));
+    throw new Error("can't reach Home Assistant: " + networkReason(err));
   } finally {
     clearTimeout(timer);
   }
