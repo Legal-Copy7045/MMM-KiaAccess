@@ -95,6 +95,24 @@ try:
     def on_status(vehicle_id, topic):
         pass
 
+    # a failure after the first car started closes what was opened, then raises
+    _orig_start = _FakeVM.start_push
+
+    def _second_fails(self, vehicle_id):
+        if vehicle_id == "car-2":
+            raise RuntimeError("broker refused")
+        return _orig_start(self, vehicle_id)
+
+    _FakeVM.start_push = _second_fails
+    try:
+        kia_client.start_push(_job(), on_status)
+        raise AssertionError("expected the start failure to propagate")
+    except RuntimeError:
+        pass
+    assert _FakeVM.instances[-1].started == ["car-1"] and _FakeVM.instances[-1].stopped
+    _FakeVM.start_push = _orig_start
+    _FakeVM.instances.clear()
+
     # not CCI, or no saved token: nothing is opened
     assert kia_client.start_push(_job(region="EU"), on_status) is None
     assert kia_client.start_push(_job(token=None), on_status) is None

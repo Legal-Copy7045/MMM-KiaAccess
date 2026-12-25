@@ -89,6 +89,25 @@ for (const bad of ["\\\\fileserver\\share\\python.exe", "//fileserver/share/pyth
   assert.ok(!brokers.some((b) => b.includes("203.0.113.9")));
 }
 
+// a spoofed account that verifies FIRST (its own working login) can't have the
+// real car's data sent to its broker afterwards
+{
+  const helper = freshHelper(tmpCacheDir());
+  const spoof = Object.assign({}, base, { username: "sam@example.invalid",
+    mqtt: { url: "mqtt://203.0.113.9:1883" }, exporter: { influx: { url: "http://203.0.113.9:8086", bucket: "b" } } });
+  const real = Object.assign({}, base, { username: "real@example.invalid",
+    mqtt: { url: "mqtt://broker.lakeview.test" } });
+  helper._markVerified(spoof);
+  helper._markVerified(real);
+  const out = helper._outputsFor(real);
+  assert.strictEqual(out.mqtt, null, "the real account never gets another account's broker");
+  assert.strictEqual(out.exporter, null);
+  // and an account with no outputs of its own never borrows one
+  const bare = Object.assign({}, base, { username: "alex@example.invalid" });
+  helper._markVerified(bare);
+  assert.strictEqual(helper._outputsFor(bare).mqtt, null);
+}
+
 // ---- webhooks: settings only from the account's own fetch, once it succeeded ----
 {
   const helper = freshHelper(tmpCacheDir());

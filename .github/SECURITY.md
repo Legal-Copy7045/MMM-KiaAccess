@@ -19,7 +19,7 @@ the advisory is published with credit unless you ask otherwise.
 ## Scope
 
 This project stores Kia/Hyundai/Genesis account credentials and an OAuth
-token locally (Home Assistant config entry, or `token.json` / `config.js`
+token locally (Home Assistant config entry, or `.data/token-<hash>.json` / `config.js`
 for MagicMirror — both git-ignored). Reports about credential handling,
 token leakage in logs/diagnostics, the webhook/exporter outputs, or the
 bundled Lovelace card are in scope. Issues in `hyundai_kia_connect_api`

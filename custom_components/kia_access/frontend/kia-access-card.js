@@ -3342,6 +3342,8 @@ g.KiaAccessCommands={
     ".ka-btns button,.ka-clim-go button{min-height:44px;padding:10px 16px}" +
     ".ka-step button{width:44px;height:44px}" +
     ".ka-toggles label{min-height:44px;box-sizing:border-box;padding:6px 12px}" +
+    // the climate options in even columns too, so none is left alone on a row
+    ".ka-toggles{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}" +
     ".ka-rmseg button{min-height:44px;padding:8px 14px}" +
     ".ka-refresh{min-width:44px;min-height:44px;justify-content:center;align-items:center}" +
     ".ka-vehicle-select{min-height:44px}" +
@@ -3474,7 +3476,7 @@ g.KiaAccessCommands={
       case "unlock": return st.locked === false;
       // an unplugged car can't start charging
       case "start_charge": return st.charging === true || st.plugged === false;
-      case "stop_charge": return st.charging === false;
+      case "stop_charge": return st.charging === false || st.plugged === false;
       case "open_charge_port": return portOpen === true;
       case "close_charge_port": return portOpen === false;
       default: return false;

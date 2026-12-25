@@ -22,6 +22,12 @@ PARK_GAP_MIN = 8
 MI_PER_KM = 0.621371
 
 
+
+def _half_up(x):
+    """Round to an integer the way JavaScript's Math.round does (.5 up), so
+    the Python ports show the same minutes as the core/*.js engines."""
+    return int(math.floor(x + 0.5))
+
 def _num(v):
     if v is None or v == "":
         return None
@@ -69,7 +75,7 @@ def _close(open_t, opts, end_at):
                     and open_t.get("lastPct") is not None)
                 else None)
     kwh = (used_pct / 100) * cap if (used_pct is not None and used_pct > 0 and cap is not None) else None
-    mins = max(1, round((end_at - open_t["anchorAt"]) / 60000))
+    mins = max(1, _half_up((end_at - open_t["anchorAt"]) / 60000))
     mi = dist * MI_PER_KM
     anchor_pct = open_t.get("anchorPct")
     anchor_range_km = open_t.get("anchorRangeKm")
