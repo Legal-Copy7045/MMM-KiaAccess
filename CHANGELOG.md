@@ -17,6 +17,21 @@ The mirror now says why it can't reach Home Assistant.
   Node's "fetch failed". It now shows the reason in plain words and its code, such as *connection refused*, *host
   not found*, *network unreachable* or *Home Assistant's certificate has expired*. The message is also short enough
   not to wrap across the screen.
+- Home Assistant shows the same whole minutes as the mirror for drive times, charging sessions and trips (.5 now rounds
+  up in both).
+- A failed wake-up of one car no longer makes another car on the same account fail its own cache read.
+- If live updates fail to start for one car, the connection already opened for another car is closed.
+- A MagicMirror rotate list whose cars have no VINs no longer wakes every car on the account.
+- **Card:** an unplugged car no longer offers *Stop charging*; on phones the climate options sit in even columns.
+
+### Security
+
+- **MagicMirror:** the Kia token, the sign-in state and the vehicle cache move into a hidden `.data/` folder inside the
+  module. MagicMirror serves the module folder to anything allowed to open the mirror page, but not dot-folders.
+  Existing files are moved on first use.
+- **MagicMirror:** each account uses only the MQTT/exporter settings from its own verified fetch, and a second account
+  with different settings gets none. Before, a spoofed fetch with a working login of its own that succeeded first
+  could have the real car's data sent to its broker.
 
 ## [2.128.1] - 2026-12-21
 

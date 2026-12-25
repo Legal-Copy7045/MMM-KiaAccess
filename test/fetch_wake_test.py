@@ -44,6 +44,9 @@ assert woken == [VINS[0]], f"a single-car job must wake only its own car, woke {
 woken, _ = _run({"vin": "", "allVehicles": True, "wakeVins": [VINS[0], VINS[2]]})
 assert sorted(woken) == [VINS[0], VINS[2]], f"rotate mode wakes only the listed cars, woke {woken}"
 
+woken, _ = _run({"vin": "", "allVehicles": True, "wakeVins": []})
+assert woken == [], f"a rotate list with no VINs wakes no car, woke {woken}"
+
 woken, _ = _run({"vin": "", "allVehicles": True, "wakeVin": VINS[1]})
 assert woken == [VINS[1]], f"Home Assistant's wakeVin wakes only that car, woke {woken}"
 

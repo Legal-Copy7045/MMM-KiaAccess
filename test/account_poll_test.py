@@ -237,6 +237,19 @@ ok_result = asyncio.run(fail_poller.async_fetch(job))
 assert ok_result["ok"] is True
 assert fail_poller._last_error is None, "a success must clear any previously cached failure"
 
+# a failed LIVE wake (forced) is that car's own: a sibling's cache read right
+# after it does its own fetch instead of inheriting the wake error
+account_poll.kia_client.fetch = _fake_fetch_fails
+wake_poller = AccountPoller(_FakeHass(), "acct-hash-wake")
+_fail_calls["n"] = 0
+try:
+    asyncio.run(wake_poller.async_fetch(dict(job, refresh=True, forceRefreshTimeout=45)))
+    raise AssertionError("expected the forced fetch to fail")
+except kia_client.ClientError:
+    pass
+account_poll.kia_client.fetch = _fake_fetch
+assert asyncio.run(wake_poller.async_fetch(dict(job, refresh=False)))["ok"] is True
+
 # refcount is plain bookkeeping the caller (see __init__.py's
 # async_setup_entry/async_unload_entry) owns -- exercise the same pattern
 # here so a regression in either side shows up

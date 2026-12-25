@@ -16,4 +16,5 @@ token-*.json
 token-*.json.tmp
 token-*.json.*.tmp
 authstate-*.json
+.data/
 cache/

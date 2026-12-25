@@ -31,6 +31,12 @@ MIN_KWH = 0.3
 _EV9_RE = re.compile(r"ev[\s-]*9(?!\d)", re.IGNORECASE)
 
 
+
+def _half_up(x):
+    """Round to an integer the way JavaScript's Math.round does (.5 up), so
+    the Python ports show the same minutes as the core/*.js engines."""
+    return int(math.floor(x + 0.5))
+
 def _is_ev9(model) -> bool:
     return bool(model) and bool(_EV9_RE.search(str(model)))
 
@@ -154,8 +160,8 @@ def update(open_s, cur, opts=None):
     start_pct = open_s.get("startPct")
     gained = max(0, end_pct - start_pct) if (start_pct is not None and end_pct is not None) else None
     kwh = (gained / 100) * cap if (gained is not None and cap is not None) else None
-    mins = max(0, round((open_s.get("lastChargingAt", t) - open_s["startedAt"]) / 60000))
-    active_mins = max(0, round((open_s.get("activeMs") or 0) / 60000))
+    mins = max(0, _half_up((open_s.get("lastChargingAt", t) - open_s["startedAt"]) / 60000))
+    active_mins = max(0, _half_up((open_s.get("activeMs") or 0) / 60000))
     rate = open_s["rate"] if open_s.get("rate") is not None else _rate_for(open_s.get("atHome"), opts)
     priced = _is_priced(open_s, opts, rate)
     # atHome True/False -> a confirmed bucket; atHome left None (no home
@@ -244,7 +250,7 @@ def progress(open_s, cur, opts=None):
             _round(last_pct - start_pct, 1)
             if (start_pct is not None and last_pct is not None) else None
         ),
-        "minutes": max(0, round((t - open_s["startedAt"]) / 60000)),
+        "minutes": max(0, _half_up((t - open_s["startedAt"]) / 60000)),
     }
 
 

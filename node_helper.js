@@ -38,7 +38,12 @@ const isoline = require("./core/isoline.js");
 const webhook = require("./webhook.js");
 const exporter = require("./exporter.js");
 
-const CACHE_DIR = path.join(__dirname, "cache");
+// Inside a dot-folder: MagicMirror serves the modules folder over HTTP, and
+// its static file server refuses paths with a dot-folder in them. (The old
+// cache/ folder is moved in once, at start.)
+const PRIVATE_DIR = path.join(__dirname, ".data");
+const CACHE_DIR = path.join(PRIVATE_DIR, "cache");
+const LEGACY_CACHE_DIR = path.join(__dirname, "cache");
 
 // How many consecutive SUCCESSFUL account-wide fetches a still-configured
 // rotate-mode vehicle may be missing from the account's own response before
@@ -200,6 +205,15 @@ module.exports = NodeHelper.create({
     // instead of writing into this repo's real cache/ folder.
     this.cacheDir = CACHE_DIR;
     try {
+      fs.mkdirSync(PRIVATE_DIR, { recursive: true, mode: 0o700 });
+      fs.chmodSync(PRIVATE_DIR, 0o700);
+      if (!fs.existsSync(CACHE_DIR) && fs.existsSync(LEGACY_CACHE_DIR)) {
+        fs.renameSync(LEGACY_CACHE_DIR, CACHE_DIR);
+      }
+    } catch (e) {
+      Log.warn("[MMM-KiaAccess] could not move cache/ into .data/: " + e.message);
+    }
+    try {
       fs.mkdirSync(this.cacheDir, { recursive: true, mode: 0o700 });
       // mkdirSync's `mode` only applies to a directory it actually creates --
       // an existing cache/ from before this was added (or created under a
@@ -307,9 +321,7 @@ module.exports = NodeHelper.create({
   _markVerified(config) {
     const acctKey = this.acctKeyFor(config);
     this.verifiedAccounts.add(acctKey);
-    this._pinAccountValue(this.trustedOutputs, "*",
-      { mqtt: (config && config.mqtt) || null, exporter: (config && config.exporter) || null },
-      "mqtt/exporter");
+    this._pinOutputs(acctKey, config);
     const hook = config && config.webhook;
     const hasHook = !!(hook && hook.url);
     // The destination is pinned once per process (like pythonBin and the
@@ -340,11 +352,30 @@ module.exports = NodeHelper.create({
   // and only once its account has completed a real fetch. A spoofed
   // KIA_FETCH can't point either at a broker or database of its choosing.
   _outputsFor(config) {
-    const pinned = this.trustedOutputs["*"];
-    if (!pinned || !this.verifiedAccounts.has(this.acctKeyFor(config || {}))) {
-      return Object.assign({}, config, { mqtt: null, exporter: null });
-    }
+    const acctKey = this.acctKeyFor(config || {});
+    const pinned = this.verifiedAccounts.has(acctKey) && this.trustedOutputs[acctKey];
+    if (!pinned) return Object.assign({}, config, { mqtt: null, exporter: null });
     return Object.assign({}, config, { mqtt: pinned.mqtt, exporter: pinned.exporter });
+  },
+
+  // Each account uses only the MQTT/exporter settings its own verified fetch
+  // carried, pinned at that fetch. The destination is also pinned once per
+  // process (like the webhook): a second account whose settings differ gets
+  // none, so a spoofed fetch with a working login of its own can neither add
+  // a new broker nor have the real car's data sent to its broker, whichever
+  // account verifies first.
+  _pinOutputs(acctKey, config) {
+    if (Object.prototype.hasOwnProperty.call(this.trustedOutputs, acctKey)) return;
+    const mine = { mqtt: (config && config.mqtt) || null, exporter: (config && config.exporter) || null };
+    if (!mine.mqtt && !mine.exporter) return;
+    const first = this.trustedOutputs["*"];
+    if (first && JSON.stringify(first) !== JSON.stringify(mine)) {
+      Log.warn("[MMM-KiaAccess] ignoring a second account's MQTT/exporter settings; only the first one is used");
+      this.trustedOutputs[acctKey] = null;
+      return;
+    }
+    if (!first) this.trustedOutputs["*"] = mine;
+    this.trustedOutputs[acctKey] = this.trustedOutputs["*"];
   },
 
   identifierFor(config) {

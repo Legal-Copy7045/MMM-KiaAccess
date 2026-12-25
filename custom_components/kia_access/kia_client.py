@@ -57,10 +57,36 @@ def _job_account_hash(job) -> str:
     )
 
 
+# MagicMirror serves its modules folder over HTTP to anything allowed to open
+# the mirror page. Private files (the token, the sign-in state) therefore live
+# in a dot-folder, which its static file server refuses to serve. Files from
+# before 2.128.2 are moved in on first use.
+def _private_dir() -> str:
+    return os.path.join(_HERE, ".data")
+
+
+def _private_file(name) -> str:
+    private_dir = _private_dir()
+    os.makedirs(private_dir, mode=0o700, exist_ok=True)
+    try:
+        os.chmod(private_dir, stat.S_IRWXU)
+    except OSError:
+        pass
+    path = os.path.join(private_dir, name)
+    old = os.path.join(_HERE, name)
+    if not os.path.exists(path) and os.path.exists(old):
+        try:
+            os.replace(old, path)
+        except OSError as exc:
+            _LOGGER.warning("Kia Access: could not move %s into %s: %s", name, private_dir, exc)
+            return old
+    return path
+
+
 def account_token_file(job) -> str:
     """The token file THIS job's account owns -- distinct per (region, brand,
     username), so two differently-configured accounts never share one file."""
-    return os.path.join(_HERE, f"token-{_job_account_hash(job)}.json")
+    return _private_file(f"token-{_job_account_hash(job)}.json")
 
 
 # Where the per-account auth state goes. None: next to this file (the
@@ -79,7 +105,7 @@ def _auth_state_file(job) -> str:
     """Per-account, keyed by the same account hash as the token file."""
     if STATE_DIR:
         return os.path.join(STATE_DIR, f"kia_access.authstate-{_job_account_hash(job)}.json")
-    return os.path.join(_HERE, f"authstate-{_job_account_hash(job)}.json")
+    return _private_file(f"authstate-{_job_account_hash(job)}.json")
 
 
 # A live token that fails to re-auth means Kia is rejecting THIS account's
@@ -770,8 +796,11 @@ def _refresh_cached_state(vm, job):
 def connect(job, token_file=None):
     """Return (vm, enrolled_at). Raises OtpRequired / ClientError."""
     account_hash = _job_account_hash(job)
+    # Home Assistant passes the token in the job and never uses a token file,
+    # so nothing is created in its integration folder.
     token_file = (token_file or job.get("tokenFile")
-                  or os.path.join(_HERE, f"token-{account_hash}.json"))
+                  or (os.path.join(_private_dir(), f"token-{account_hash}.json") if "token" in job
+                      else account_token_file(job)))
     _migrate_legacy_token(token_file, account_hash)
     try:
         from hyundai_kia_connect_api import VehicleManager
@@ -971,8 +1000,10 @@ def fetch(job, token_file=None):
         def _do_refresh():
             # one car at a time (force_refresh_all_vehicles_states() stops at
             # the first failing car): the others still wake
+            rotate = job.get("wakeVins") is not None and not job.get("wakeVin")
+            # rotate mode wakes only the listed cars: a list with no VINs wakes none
             targets = ([v for v in vm.vehicles.values() if _vehicle_key(v) in wake_list]
-                       if wake_list and not job.get("wakeVin") else _select_vehicles(vm, wake_vin))
+                       if rotate else _select_vehicles(vm, wake_vin))
             for v in targets:  # every car only when neither wakeVin, vin nor wakeVins is set
                 try:
                     vm.force_refresh_vehicle_state(v.id)
@@ -1104,13 +1135,18 @@ def start_push(job, on_status, on_connection=None):
     vm.check_and_refresh_token = lambda: False
     vm.set_push_status_callback(on_status)
     vm.set_push_connection_change_callback(on_connection)
-    vm.initialize_vehicles()
     started = False
-    for vehicle_id in list(vm.vehicles):
-        try:
-            started = bool(vm.start_push(vehicle_id)) or started
-        except NotImplementedError:
-            break
+    try:
+        vm.initialize_vehicles()
+        for vehicle_id in list(vm.vehicles):
+            try:
+                started = bool(vm.start_push(vehicle_id)) or started
+            except NotImplementedError:
+                break
+    except Exception:
+        # never leave a connection already opened for an earlier car behind
+        stop_push(vm)
+        raise
     if not started:
         stop_push(vm)
         return None

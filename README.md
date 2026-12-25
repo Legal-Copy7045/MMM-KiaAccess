@@ -520,7 +520,7 @@ KIA_JOB='{"username":"you@example.com","password":"pw","pin":"1234","region":"US
 password out of `ps`. `argv[1]` or stdin also work.)
 
 It asks where to send the code (SMS / email), you paste the code back, and it writes a
-`token-<hash>.json` (git-ignored, `chmod 600`) next to the script, scoped to this
+`.data/token-<hash>.json` (git-ignored, `chmod 600`, in a folder MagicMirror doesn't serve to the page), scoped to this
 account so a second `enroll.py` run for a different Kia account never overwrites it.
 `kia_bridge.py` then reuses and silently refreshes that token — no more prompts until
 Kia expires the refresh token (months away), at which point just run `enroll.py` again
@@ -763,7 +763,7 @@ depends on its brand, region and powertrain):
 | `forceRefreshTimeout` | `45` | seconds to wait for the `refresh: true` wake-up before falling back to Kia's cached copy for that poll. `0` = never wake the car (same as `refresh: false`) |
 | `backoffMax` | `8` | cap the post-failure exponential backoff at `retryInterval × this` |
 | `maxRequestsPerHour` | `0` | `0` = no cap; otherwise pause fetches once the cap is hit (protects the account) |
-| `historyDays` | `60` | days of SoC / 12V history kept on disk (`cache/`) for the sparkline + drain alert |
+| `historyDays` | `60` | days of SoC / 12V history kept on disk (`.data/cache/`) for the sparkline + drain alert |
 | `historyMinIntervalMinutes` | `30` | don't record history samples closer together than this |
 | `otpLifetimeDays` | `30` | assumed Kia refresh-token lifetime, used for the expiry warning |
 | `otpWarnDays` | `7` | start showing "OTP expires in N days" this far out |
@@ -1484,7 +1484,7 @@ reporting its last-known numbers forever.
   wake-up hangs (common for a car that has **never synced**), it falls back to
   Kia's server-cached copy for that poll and notes it. A fresh EV9 should run
   `refresh: false` until it has checked in once.
-- **Last-known-state cache.** The last good payload is saved to `cache/` and
+- **Last-known-state cache.** The last good payload is saved to `.data/cache/` and
   re-served (dimmed, with a "cached" footer and a warning strip) whenever a fetch
   fails outright, so the widgets never go blank during a Kia outage or restart.
 - **Backoff.** After a failure, retries slow down exponentially

@@ -10,11 +10,19 @@ response. The caller (coordinator) does the HTTP and the caching.
 """
 from __future__ import annotations
 
+import math
+
 import json as _json
 import urllib.parse as _up
 
 PROVIDERS = ["geoapify", "tomtom"]
 
+
+
+def _half_up(x):
+    """Round to an integer the way JavaScript's Math.round does (.5 up), so
+    the Python ports show the same minutes as the core/*.js engines."""
+    return int(math.floor(x + 0.5))
 
 def _num(v):
     try:
@@ -130,7 +138,7 @@ def parse_matrix(provider, data, target_count):
             if cell.get("time") is None or cell.get("distance") is None:
                 continue
             out[idx] = {
-                "durationMin": round(float(cell["time"]) / 60),
+                "durationMin": _half_up(float(cell["time"]) / 60),
                 "distanceKm": float(cell["distance"]) / 1000,
             }
         return out
@@ -145,7 +153,7 @@ def parse_matrix(provider, data, target_count):
             if summ.get("travelTimeInSeconds") is None or summ.get("lengthInMeters") is None:
                 continue
             out[idx] = {
-                "durationMin": round(float(summ["travelTimeInSeconds"]) / 60),
+                "durationMin": _half_up(float(summ["travelTimeInSeconds"]) / 60),
                 "distanceKm": float(summ["lengthInMeters"]) / 1000,
             }
         return out
@@ -294,10 +302,10 @@ def parse_route(provider, data):
             road = (ins.get("roadNumbers") or [None])[0] or ins.get("street") or ""
             pairs.append((road, m))
         return {
-            "durationMin": round(live / 60),
+            "durationMin": _half_up(live / 60),
             "distanceKm": float(summ["lengthInMeters"]) / 1000,
-            "typicalMin": round(free / 60) if free is not None else None,
-            "delayMin": max(0, round((live - free) / 60)) if free is not None else None,
+            "typicalMin": _half_up(free / 60) if free is not None else None,
+            "delayMin": max(0, _half_up((live - free) / 60)) if free is not None else None,
             "via": " · ".join(_top_roads(pairs, 3)) or None,
         }
     if provider == "geoapify":
@@ -310,7 +318,7 @@ def parse_route(provider, data):
             for stp in leg.get("steps") or []:
                 gp.append((stp.get("name") or "", float(stp.get("distance") or 0)))
         return {
-            "durationMin": round(float(pr["time"]) / 60),
+            "durationMin": _half_up(float(pr["time"]) / 60),
             "distanceKm": float(pr["distance"]) / 1000,
             "typicalMin": None,
             "delayMin": None,

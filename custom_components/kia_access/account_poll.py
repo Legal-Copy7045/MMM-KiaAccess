@@ -135,10 +135,13 @@ class AccountPoller:
             try:
                 payload = await self.hass.async_add_executor_job(kia_client.fetch, call_job)
             except Exception as exc:  # noqa: BLE001
-                self._last_error = exc
-                # the window starts when the attempt ended: a slow live wake
-                # must still be reused by the sibling that waited on the lock
-                self._last_error_at = time.time()
+                # A failed live wake is this car's own (a wake timeout says
+                # nothing about the account's cache): siblings that only want
+                # a cache read do their own fetch instead of inheriting it.
+                if not forced:
+                    self._last_error = exc
+                    # the window starts when the attempt ended
+                    self._last_error_at = time.time()
                 raise
             self._last_payload = payload
             self._last_fetched_at = time.time()

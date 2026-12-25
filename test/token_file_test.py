@@ -219,4 +219,23 @@ def _failed_write_never_corrupts_existing_file(tmp):
 
 with_tmp_module_dir(_failed_write_never_corrupts_existing_file)
 
+# ---- private files live in .data/ (MagicMirror doesn't serve dot-folders);
+# a token file from before 2.128.2 next to the script is moved in on first use
+def _moved_into_private_dir(tmp):
+    job = {"region": "USA", "brand": "KIA", "username": "jordan@example.invalid"}
+    name = os.path.basename(kia_client.account_token_file(job))
+    new_path = os.path.join(tmp, ".data", name)
+    os.remove(new_path) if os.path.exists(new_path) else None
+    old_path = os.path.join(tmp, name)
+    with open(old_path, "w", encoding="utf-8") as fh:
+        fh.write('{"refresh_token": "R-old"}')
+    assert kia_client.account_token_file(job) == new_path
+    assert not os.path.exists(old_path)
+    with open(new_path, encoding="utf-8") as fh:
+        assert "R-old" in fh.read()
+    assert (os.stat(os.path.join(tmp, ".data")).st_mode & 0o777) == 0o700
+
+
+with_tmp_module_dir(_moved_into_private_dir)
+
 print("all token_file tests passed")

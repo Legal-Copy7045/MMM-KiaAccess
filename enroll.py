@@ -11,7 +11,7 @@ and keeps the password out of the process list):
       ~/MagicMirror/modules/MMM-KiaAccess/venv/bin/python3 enroll.py
 
 It logs in, asks Kia to send you a code (SMS or email), you type it back, and
-the resulting long-lived refresh token is written to a `token-<hash>.json`
+the resulting long-lived refresh token is written to a `.data/token-<hash>.json`
 file next to this script, scoped to this account (region+brand+username) so
 enrolling a second account never overwrites the first one's saved token.
 `kia_bridge.py` then reuses that token and refreshes it silently — no more
