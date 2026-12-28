@@ -608,6 +608,29 @@ def _run_rec(job):
     return vm.calls
 
 
+# a token connect() renewed for a command goes back to a caller that keeps it
+class _Tok:
+    def __init__(self, access):
+        self.access = access
+
+    def to_dict(self):
+        return {"access_token": self.access, "refresh_token": "R"}
+
+
+for _access, _given, _back in (("new", True, True), ("old", True, False), ("new", False, False)):
+    _tvm = _RecVM([_CmdVeh("VIN1")])
+    _tvm.token = _Tok(_access)
+    _orig = kia_client.connect
+    kia_client.connect = lambda *a, **k: (_tvm, "2026-01-01")
+    try:
+        _job = {"command": "lock", "region": "EU"}
+        if _given:
+            _job["token"] = {"access_token": "old", "refresh_token": "R"}
+        _res = kia_client.run_command(_job)
+    finally:
+        kia_client.connect = _orig
+    assert ("token" in _res) is _back, (_access, _given, _res)
+
 # region-limited: refused for USA before ever connecting
 try:
     _run_rec({"command": "start_valet_mode", "region": "USA"})

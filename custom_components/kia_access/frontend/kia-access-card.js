@@ -3339,6 +3339,7 @@ g.KiaAccessCommands={
     // equal two-column buttons, so a row never leaves one button stranded
     ".ka-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}" +
     ".ka-btns button{justify-content:center;text-align:center}" +
+    ".ka-btns button:last-child:nth-child(odd){grid-column:1/-1}" +
     ".ka-btns button,.ka-clim-go button{min-height:44px;padding:10px 16px}" +
     ".ka-step button{width:44px;height:44px}" +
     ".ka-toggles label{min-height:44px;box-sizing:border-box;padding:6px 12px}" +
@@ -3606,12 +3607,18 @@ g.KiaAccessCommands={
       "</span></div>";
   }
 
+  // 21.5 °C on a car that takes half degrees; whole degrees otherwise
+  function tempText(temp, displayF, bounds) {
+    var v = convertTemp(temp, bounds.fahrenheit, displayF);
+    var half = !displayF && !bounds.fahrenheit;
+    return (half ? Math.round(v * 2) / 2 : Math.round(v)) + (displayF ? " °F" : " °C");
+  }
+
   // `unit` is "C" or "F" -- the DASHBOARD's display preference, independent
   // of `bounds.fahrenheit` (the vehicle's own native unit for dispatch)
   function climateHtml(clim, unit, bounds) {
     var displayF = unit === "F";
-    var displayVal = convertTemp(clim.temp, bounds.fahrenheit, displayF);
-    var tempTxt = Math.round(displayVal) + (displayF ? " °F" : " °C");
+    var tempTxt = tempText(clim.temp, displayF, bounds);
     var atTMin = clim.temp <= bounds.min;
     var atTMax = clim.temp >= bounds.max;
     var cb = function (id, lbl, on) {
@@ -4114,8 +4121,7 @@ g.KiaAccessCommands={
       };
       if (this._entryId) data.entry_id = this._entryId;
       var displayF = this._tempUnit() === "F";
-      var shown = Math.round(convertTemp(c.temp, bounds.fahrenheit, displayF)) +
-        (displayF ? " °F" : " °C");
+      var shown = tempText(c.temp, displayF, bounds);
       this._hass.callService("kia_access", "start_climate", data);
       this._climNote("Starting climate at " + shown + " for " + c.duration + " min…");
     }

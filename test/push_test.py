@@ -47,6 +47,11 @@ for region in ("EU", "USA", "CA", "AU"):
 
 
 # --- start_push with a fake VehicleManager --------------------------------
+class _FakeApi:
+    def update_vehicle_profile(self, token, vehicle):
+        raise AssertionError("the push connection must not read vehicle profiles")
+
+
 class _FakeVM:
     instances = []
     start_result = True
@@ -56,6 +61,7 @@ class _FakeVM:
         self.kw = kw
         self.token = kw.get("token")
         self.vehicles = {}
+        self.api = _FakeApi()
         self.started = []
         self.stopped = False
         self.refreshed = False
@@ -124,6 +130,8 @@ try:
     assert vm.token.access_token == "A1"
     # one token lineage: the library's reconnect loop can't refresh or log in
     assert vm.check_and_refresh_token() is False and not vm.refreshed
+    # nor does it read every car's profile (library >= 5.6)
+    assert vm.api.update_vehicle_profile(None, None) is None
     assert kia_client.push_connected(vm)
 
     # each fetch hands its token over

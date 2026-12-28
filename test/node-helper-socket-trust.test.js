@@ -108,6 +108,43 @@ for (const bad of ["\\\\fileserver\\share\\python.exe", "//fileserver/share/pyth
   assert.strictEqual(helper._outputsFor(bare).mqtt, null);
 }
 
+// a mirror with no MQTT/exporter pins "none": a later fetch, for the same
+// account or another, can't add one
+{
+  const helper = freshHelper(tmpCacheDir());
+  const own = Object.assign({}, base, { username: "morgan@example.invalid" });
+  const evil = { mqtt: { url: "mqtt://203.0.113.9:1883" }, exporter: { prometheus: { port: 9999, host: "0.0.0.0" } } };
+  helper._markVerified(own);
+  for (const username of ["morgan@example.invalid", " Morgan@Example.invalid", "sam@example.invalid"]) {
+    const spoof = Object.assign({}, own, evil, { username });
+    helper._markVerified(spoof);
+    const out = helper._outputsFor(spoof);
+    assert.strictEqual(out.mqtt, null, username);
+    assert.strictEqual(out.exporter, null, username);
+  }
+  assert.strictEqual(helper._outputsFor(own).mqtt, null);
+}
+
+// once an account has fetched, a fetch naming it with another password (or no
+// request cap) neither starts a bridge nor gets past the cap
+{
+  const helper = freshHelper(tmpCacheDir());
+  const own = Object.assign({}, base, { username: "casey@example.invalid", password: "right", maxRequestsPerHour: 2 });
+  helper._markVerified(own);
+  const acct = (helper.acctState[helper.acctKeyFor(own)] = { reqTimes: [] });
+  let served = 0;
+  helper._reportServe = () => { served += 1; };
+  helper._ensureLibrary = () => "updating"; // stops before a real bridge is spawned
+  helper.handleFetch(Object.assign({}, own, { password: "", refresh: true, maxRequestsPerHour: 0 }));
+  helper.handleFetch(Object.assign({}, own, { username: "CASEY@example.invalid", password: "x" }));
+  assert.strictEqual(acct.reqTimes.length + served, 0, "a fetch with other credentials is ignored");
+  helper.handleFetch(own);
+  helper.handleFetch(own);
+  assert.strictEqual(acct.reqTimes.length, 2);
+  helper.handleFetch(Object.assign({}, own, { maxRequestsPerHour: 0 }));
+  assert.strictEqual(acct.reqTimes.length, 2, "the account's own cap still applies");
+}
+
 // ---- webhooks: settings only from the account's own fetch, once it succeeded ----
 {
   const helper = freshHelper(tmpCacheDir());

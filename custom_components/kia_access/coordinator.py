@@ -760,9 +760,12 @@ class KiaAccessCoordinator(DataUpdateCoordinator):
 
         if latlon is None:
             msg = f"{address!r}: " + "; ".join(attempts)
+            # no address in the default log (people share it); it's in the
+            # destination sensor's attributes and the debug log
             _LOGGER.warning(
-                "Kia Access: could not geocode %s -- not retrying it for 24 h", msg
+                "Kia Access: could not find a destination's address -- not retrying it for 24 h"
             )
+            _LOGGER.debug("Kia Access: could not geocode %s", msg)
             self._cal_status.setdefault("geocode_errors", []).append(msg)
             await self._note_geo_miss(key, sig, "; ".join(attempts) or "no match")
             return None
@@ -1173,8 +1176,8 @@ class KiaAccessCoordinator(DataUpdateCoordinator):
                             continue
                         error = err
                         route_errs[p["name"]] = msg
-                        _LOGGER.warning("Kia Access: route call for %r failed: %s",
-                                        p["name"], err)
+                        _LOGGER.warning("Kia Access: a route call failed: %s", err)
+                        _LOGGER.debug("Kia Access: that route was to %r", p["name"])
                         break
                 if parsed:
                     out[self._poi_key(p["lat"], p["lon"])] = parsed
@@ -1563,11 +1566,7 @@ class KiaAccessCoordinator(DataUpdateCoordinator):
                     raise ConfigEntryAuthFailed(
                         "Kia needs re-enrollment (one-time code)."
                     ) from fetch_err
-                msg = (
-                    str(fetch_err)
-                    if isinstance(fetch_err, kia_client.ClientError)
-                    else f"{type(fetch_err).__name__}: {fetch_err}"
-                )
+                msg = kia_client.error_text(fetch_err, job)
                 raise self._update_failed(msg) from fetch_err
 
             await self._emit_alerts()
@@ -2337,15 +2336,18 @@ class KiaAccessCoordinator(DataUpdateCoordinator):
                 return
 
             # stop: fires immediately, no settle delay -- charging has by
-            # definition already ended, so there's no ramp-up race to wait out
+            # definition already ended, so there's no ramp-up race to wait out.
+            # The session is taken before anything is awaited: another event
+            # during the refresh would otherwise stop it twice, or have its own
+            # new session thrown away.
+            session = self._charger_session or {}
+            self._charger_session = None
             await _force_refresh()
             title = self._alert_title()
             vin = kia_client._vehicle_key_dict(self.vehicle) or None  # noqa: SLF001
             vehicle_name = self._vehicle_display_name()
             pct = _num(self.vehicle.get("ev_battery_percentage"))
 
-            session = self._charger_session or {}
-            self._charger_session = None
             # one final catch-up sample against the now-detached local
             # `session` dict -- see _accumulate_charger_energy's own
             # docstring for why this (not another reading-at-stop-minus-
@@ -2480,7 +2482,12 @@ class KiaAccessCoordinator(DataUpdateCoordinator):
             }
             self.async_update_listeners()
             try:
-                await self.hass.async_add_executor_job(kia_client.run_command, job)
+                result = await self.hass.async_add_executor_job(kia_client.run_command, job)
+                token = result.get("token") if isinstance(result, dict) else None
+                # unless a poll has stored a newer one meanwhile
+                if token and self.entry.data.get(CONF_TOKEN) == job.get("token"):
+                    self.hass.config_entries.async_update_entry(
+                        self.entry, data={**self.entry.data, CONF_TOKEN: token})
                 self.last_action = {**self.last_action, "status": "done"}
             except kia_client.CommandUnconfirmed as err:
                 # The request timed out -- Kia's protocol has no ID-less way

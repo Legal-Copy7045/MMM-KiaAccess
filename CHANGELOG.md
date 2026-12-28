@@ -7,6 +7,50 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 To update: HACS → Kia Access → Update, then restart Home Assistant. MagicMirror:
 `cd ~/MagicMirror/modules/MMM-KiaAccess && git pull && npm install`, then restart MagicMirror.
 
+## [2.128.3] - 2026-12-28
+
+Library update from the weekly upstream review, and fixes from the full check.
+
+### Changed
+
+- Updated the Kia/Hyundai library (hyundai_kia_connect_api) from 5.5.5 to 5.11.0, matching kia_uvo 4.4.0.
+- The library now reads each car's profile when it connects. Kia Access connects anew for every poll, so it skips that
+  read when polling, to keep the number of requests to Kia the same. Commands still use it in Europe, Australia,
+  New Zealand, India and China.
+
+### Fixed
+
+- Right-hand-drive cars on the newer (CCS2) platform: the front left and front right doors, locks, windows and seats
+  are no longer swapped (library 5.6.0).
+- Newer (CCS2) cars in Europe, Australia, New Zealand, India and China: the window commands now reach the car, and so do
+  **Open / Close charge port** in Australia and New Zealand (such as the EV9). Before, Kia's server accepted them and
+  nothing happened (library 5.6.0 and 5.8.0).
+- Europe: starting the climate leaves out seats the car says can't be heated remotely (library 5.7.0).
+- Canada: a request that times out is no longer sent again when it could repeat a command, status checks after a command
+  use one request instead of two, and requests carry the brand header the app sends (library 5.7.0 and 5.8.0).
+- Canada: the *Departure 1 / 2 time* sensors can now show the car's climate schedule (library 5.9.0).
+- Europe (CCI): live updates reconnect more reliably after a dropped connection (library 5.6.0).
+- Europe (CCI), Kia: the head unit software version and valet mode are now read on every poll (library 5.7.0).
+- The pause after repeated failed sign-ins now also starts at the default 30-minute polling. Before, polls that far
+  apart weren't counted as "in a row", so a rejected password was tried again at every poll.
+- Several cars on one account: signing in again (or *Reconfigure*) updates every car's entry, not only the one you
+  opened, and turning live updates off for all of them now closes the connection.
+- A sign-in renewed while sending a command is kept, so the next poll doesn't have to sign in again.
+- Charger alerts: a second status change while the car is being read no longer sends the *stopped* alert twice or
+  loses the next session.
+- A failed address lookup leaves the address out instead of failing the whole update.
+- **Card:** the climate temperature shows half degrees (21.5 °C) on cars set in Celsius, and a single button in a row
+  uses the full width on phones.
+
+### Security
+
+- **MagicMirror:** a mirror without MQTT or exporters can no longer be given one by a spoofed message, and a message that
+  names your account with another password, or another hourly request limit, is ignored. If you have several module
+  blocks, give them the same MQTT, exporter and limit settings; only the first block's are used.
+- The address lookup no longer sends your Kia login email to OpenStreetMap.
+- Error messages and logs no longer include the car's coordinates, the login email, a destination's address or the
+  car's VIN when a request or address lookup fails.
+
 ## [2.128.2] - 2026-12-25
 
 The mirror now says why it can't reach Home Assistant.
