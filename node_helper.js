@@ -214,6 +214,8 @@ module.exports = NodeHelper.create({
     // process from the first account whose fetch succeeds, like the webhook,
     // and used only for verified accounts (see _outputsFor()).
     this.trustedOutputs = {};
+    // account -> { login, cap } of its first successful fetch (_markVerified)
+    this.trustedLogin = {};
     this.verifiedAccounts = new Set();
     this.trustedLimits = {}; // see _withPinnedLimits()
     this.knownIds = new Set();
@@ -345,6 +347,16 @@ module.exports = NodeHelper.create({
     const acctKey = this.acctKeyFor(config);
     this.verifiedAccounts.add(acctKey);
     this._pinOutputs(acctKey, config);
+    // the password, PIN and request cap this account proved itself with:
+    // handleFetch() refuses a later KIA_FETCH that names the account with
+    // other credentials (the saved token would otherwise answer it) and
+    // ignores another cap
+    if (!Object.prototype.hasOwnProperty.call(this.trustedLogin, acctKey)) {
+      this.trustedLogin[acctKey] = {
+        login: this._loginOf(config),
+        cap: Number(config && config.maxRequestsPerHour) || 0
+      };
+    }
     const hook = config && config.webhook;
     const hasHook = !!(hook && hook.url);
     // The destination is pinned once per process (like pythonBin and the
@@ -390,22 +402,23 @@ module.exports = NodeHelper.create({
   _pinOutputs(acctKey, config) {
     if (Object.prototype.hasOwnProperty.call(this.trustedOutputs, acctKey)) return;
     const mine = { mqtt: (config && config.mqtt) || null, exporter: (config && config.exporter) || null };
-    const none = !mine.mqtt && !mine.exporter;
-    // "none" is pinned too (like the webhook): otherwise a later spoofed fetch
-    // could give a mirror without a broker its first one.
-    if (!Object.prototype.hasOwnProperty.call(this.trustedOutputs, "*")) {
-      this.trustedOutputs["*"] = none ? null : mine;
-    }
+    const any = !!(mine.mqtt || mine.exporter);
+    // "none" is pinned too, like "no webhook": otherwise a later spoofed
+    // fetch could add a broker to a mirror that never had one
+    if (!Object.prototype.hasOwnProperty.call(this.trustedOutputs, "*")) this.trustedOutputs["*"] = any ? mine : null;
     const first = this.trustedOutputs["*"];
-    if (none || JSON.stringify(first) !== JSON.stringify(mine)) {
-      if (!none) {
-        Log.warn("[MMM-KiaAccess] ignoring MQTT/exporter settings that differ from the first account's " +
-          "(give every module block the same ones, then restart MagicMirror)");
-      }
+    if (any && JSON.stringify(first) !== JSON.stringify(mine)) {
+      Log.warn("[MMM-KiaAccess] ignoring MQTT/exporter settings that differ from the first module block's; " +
+        "give every module block the same ones");
       this.trustedOutputs[acctKey] = null;
       return;
     }
-    this.trustedOutputs[acctKey] = first;
+    this.trustedOutputs[acctKey] = any ? first : null;
+  },
+
+  _loginOf(config) {
+    const c = config || {};
+    return JSON.stringify([String(c.password || ""), String(c.pin || "")]);
   },
 
   identifierFor(config) {
@@ -419,7 +432,10 @@ module.exports = NodeHelper.create({
   // request-rate budget instead of each getting their own -- see the
   // request/hour guard in handleFetch().
   acctKeyFor(config) {
-    return [config.region, config.brand, config.username].join("|");
+    // case and spacing don't make another account (kia_client treats them alike)
+    const norm = (v) => String(v == null ? "" : v).trim();
+    return [norm(config.region).toUpperCase(), norm(config.brand).toUpperCase(),
+      norm(config.username).toLowerCase()].join("|");
   },
 
   // Pins a security-sensitive config value (pythonBin, the webhook
@@ -461,15 +477,12 @@ module.exports = NodeHelper.create({
   },
 
   // Whether to wake the car, how long to wait and how much to keep come from
-  // each module block's first message, and the request cap from its account's:
-  // a later spoofed fetch can't wake the car over and over or lift the cap.
+  // each module block's first message: a later spoofed fetch can't change them.
   _withPinnedLimits(id, config) {
     const pick = (keys) => keys.reduce((o, k) => Object.assign(o, { [k]: config[k] === undefined ? null : config[k] }), {});
     const own = this._pinAccountValue(this.trustedLimits, "id|" + id,
       pick(["refresh", "forceRefreshTimeout", "fetchTimeout", "historyDays"]), "refresh/timeout/history");
-    const cap = this._pinAccountValue(this.trustedLimits, "acct|" + this.acctKeyFor(config),
-      pick(["maxRequestsPerHour"]), "maxRequestsPerHour");
-    return Object.assign({}, config, own, cap);
+    return Object.assign({}, config, own);
   },
 
   // sha256 purely to get a fixed-length, filesystem-safe, non-cleartext name
@@ -769,10 +782,16 @@ module.exports = NodeHelper.create({
     // against Kia's servers despite maxRequestsPerHour being set identically
     // on both -- defeating the one thing this cap exists to guarantee.
     const acctKey = this.acctKeyFor(config);
+    const known = Object.prototype.hasOwnProperty.call(this.trustedLogin, acctKey) ? this.trustedLogin[acctKey] : null;
+    if (known && known.login !== this._loginOf(config)) {
+      Log.warn("[MMM-KiaAccess] ignoring a fetch whose password or PIN differs from this account's own; " +
+        "restart MagicMirror after changing config.js");
+      return;
+    }
     const acct = this.acctState[acctKey] || (this.acctState[acctKey] = { reqTimes: [] });
     const now = Date.now();
     acct.reqTimes = acct.reqTimes.filter((t) => now - t < 3600e3);
-    const cap = Number(config.maxRequestsPerHour) || 0;
+    const cap = known ? known.cap : Number(config.maxRequestsPerHour) || 0;
     if (cap > 0 && acct.reqTimes.length >= cap) {
       const retryAfterMs = 3600e3 - (now - acct.reqTimes[0]) + 1000;
       Log.warn(`[MMM-KiaAccess] request cap reached (${cap}/hr) — serving cache`);
@@ -901,7 +920,8 @@ module.exports = NodeHelper.create({
     try {
       result = JSON.parse(lastJsonLine(stdout));
     } catch (e) {
-      return reportOnce(`bridge produced no JSON (exit ${code}). ${truncate(stderr || stdout)}`);
+      // never stdout itself: a cut-short result starts with the car's VIN
+      return reportOnce(`bridge produced no JSON (exit ${code}, ${stdout.length} characters). ${truncate(stderr)}`);
     }
     // kia_client.fetch() itself now refuses (result.ok === false) a
     // multi-vehicle account with no VIN configured, UNLESS this is a

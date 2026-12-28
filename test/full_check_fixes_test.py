@@ -111,7 +111,7 @@ def test_library_logs_and_errors_hold_nothing_private():
     for private in ("12.3456", "98.7654", "X1", "0a1b2c3d", "tok-1", "SESSION-1", "morgan"):
         assert private not in text, text
     assert "0000" in text and "9035" in text, "what's needed to find a fault stays: " + text
-    err = k.scrub_error("Max retries exceeded with url: /enrollment/details/morgan%40example.invalid (timed out)",
+    err = k.error_text(RuntimeError("Max retries exceeded with url: /enrollment/details/morgan%40example.invalid (timed out)"),
                         {"username": "morgan@example.invalid"})
     assert "morgan" not in err and "timed out" in err, err
     print("-- library logs and error text hold no position, id, token or login")

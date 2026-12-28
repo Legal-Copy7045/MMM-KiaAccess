@@ -26,6 +26,7 @@ import re
 import stat
 import threading
 import time
+import urllib.parse
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -119,9 +120,9 @@ def _auth_state_file(job) -> str:
 # token() again until it expires, so a broken login stops generating any
 # further traffic to Kia at all instead of merely slowing down.
 AUTH_FAILURE_THRESHOLD = 3
-# Longer than any poll or retry interval (Home Assistant polls every 30 min by
-# default, MagicMirror backs off to 40), or the failures never add up.
-AUTH_FAILURE_WINDOW_SEC = 6 * 3600
+# longer than any polling interval: with a shorter window, the default 30-minute
+# polls never counted as "in a row" and the pause never started
+AUTH_FAILURE_WINDOW_SEC = 24 * 3600
 AUTH_COOLDOWN_BASE_MIN = 30
 AUTH_COOLDOWN_MAX_MIN = 240  # 4h ceiling -- still eventually retries on its own
 
@@ -339,7 +340,22 @@ class CommandUnconfirmed(ClientError):
 # ---------------------------------------------------------------------------
 # JSON helpers (shared with the bridge's vehicle dump)
 # ---------------------------------------------------------------------------
+def error_text(exc, job=None) -> str:
+    """An exception as text that is safe to log or show: a failed request
+    names its whole URL, and the address lookup's query string holds the
+    car's coordinates, while some Kia / Hyundai URLs hold the login email."""
+    text = str(exc) if isinstance(exc, ClientError) else f"{type(exc).__name__}: {exc}"
+    text = re.sub(r"((?:https?://|url: ?/)[^\s?'\")]*)\?[^\s'\")]*", r"\1?...", text)
+    user = str((job or {}).get("username") or "").strip()
+    if len(user) > 3:
+        for form in {user, urllib.parse.quote(user), urllib.parse.quote_plus(user)}:
+            text = re.sub(re.escape(form), "(account)", text, flags=re.IGNORECASE)
+    return text
+
+
 def jsonable(value):
+    if isinstance(value, float) and not math.isfinite(value):
+        return None  # NaN / infinity: not valid JSON, and no reading
     if isinstance(value, (datetime.datetime, datetime.date, datetime.time)):
         return value.isoformat()
     if isinstance(value, datetime.timezone):
@@ -416,7 +432,8 @@ def _energy_log(vehicle, imperial):
 
 def _flatten_scalar_seq(val):
     if isinstance(val, (list, tuple)):
-        parts = [str(x) for x in val if x is not None and x != ""]
+        parts = [str(x.value if isinstance(x, enum.Enum) else x)
+                 for x in val if x is not None and x != ""]
         return ", ".join(parts) if parts else None
     return val
 
@@ -674,7 +691,7 @@ def _save_token(token_file, vm, enrolled_at, account_hash=None):
 # ---------------------------------------------------------------------------
 # connect
 # ---------------------------------------------------------------------------
-# --- private values stay out of logs and error text ------------------------
+# --- the library's log lines hold nothing private ---------------------------
 _PRIVATE_KEYS = (
     "lat|lon|lng|latitude|longitude|vin|vehicle_?id|vehicle_?key|ccid|regid|registration_?id|sid|"
     "session_?id|rmtoken|access_?token|refresh_?token|id_?token|token|authorization|password|pin|pauth|otp|"
@@ -696,20 +713,6 @@ def scrub(text) -> str:
     """``text`` without sign-in details, positions, VINs or email addresses."""
     text = str(text)
     for pattern, new in _PRIVATE_RES:
-        text = pattern.sub(new, text)
-    return text
-
-
-def scrub_error(text, job=None) -> str:
-    """An error's text for a log or a screen: a connection error can quote a
-    URL that holds the account's username."""
-    from urllib.parse import quote
-    text = str(text)
-    user = str((job or {}).get("username") or "")
-    if len(user) > 3:
-        for form in {user, quote(user), quote(user, safe="")}:
-            text = text.replace(form, "**")
-    for pattern, new in _PRIVATE_RES[-3:]:
         text = pattern.sub(new, text)
     return text
 
@@ -747,6 +750,44 @@ def _region_brand(job):
     return region, brand
 
 
+# Regions whose vehicle profile a command uses: the shared EU-style API (which
+# side the driver sits on, which seats remote climate can heat). Canada's
+# profile only says whether the car has surround view, which Kia Access
+# doesn't use. Europe CCI's registers one more device with Kia on every read
+# and refuses commands from flags worked out for the app, so neither is read.
+_PROFILE_REGIONS = {1, 4, 5, 6, 7}
+
+
+def _skip_profile_read(vm):
+    """Stop the library reading every car's profile on this manager.
+
+    hyundai_kia_connect_api >= 5.6 reads it in initialize_vehicles(), meant
+    to run once per start. Kia Access builds a new manager for each poll, so
+    it would be one to three extra requests per car per poll against the
+    account's daily limit, for values a poll doesn't need: without them the
+    library keeps its own defaults, as before 5.6."""
+    api = getattr(vm, "api", None)
+    if hasattr(api, "update_vehicle_profile"):
+        api.update_vehicle_profile = lambda token, vehicle: None
+
+
+def _soft_geocoding(vm):
+    """A failed address lookup (OpenStreetMap down, no connection) leaves the
+    address out instead of failing the whole fetch."""
+    api = getattr(vm, "api", None)
+    lookup = getattr(api, "update_geocoded_location", None)
+    if lookup is None:
+        return
+
+    def update_geocoded_location(*args, **kwargs):
+        try:
+            lookup(*args, **kwargs)
+        except Exception:  # noqa: BLE001 -- its text holds the car's position
+            pass
+
+    api.update_geocoded_location = update_geocoded_location
+
+
 def make_manager(job, saved_token=None):
     """Build a VehicleManager without logging in (used by the HA OTP flow)."""
     try:
@@ -758,7 +799,7 @@ def make_manager(job, saved_token=None):
         ) from exc
     region, brand = _region_brand(job)
     geocode = bool(job.get("geocode", False))
-    return VehicleManager(
+    vm = VehicleManager(
         region=region,
         brand=brand,
         username=job["username"],
@@ -766,8 +807,11 @@ def make_manager(job, saved_token=None):
         pin=str(job.get("pin", "")),
         token=saved_token,
         geocode_api_enable=geocode,
-        geocode_api_use_email=geocode,
+        geocode_api_use_email=False,
     )
+    _skip_profile_read(vm)
+    _soft_geocoding(vm)
+    return vm
 
 
 def _note_auth_failure(job, exc):
@@ -848,7 +892,7 @@ def _refresh_cached_state(vm, job):
         except RateLimitingError:
             raise
         except (AuthenticationError, APIError) as exc:
-            failed[_vehicle_key(v)] = f"{type(exc).__name__}: {exc}"
+            failed[_vehicle_key(v)] = error_text(exc, job)
             first_exc = first_exc or exc
     if targets and len(failed) == len(targets):
         if isinstance(first_exc, AuthenticationError):
@@ -862,8 +906,11 @@ def _refresh_cached_state(vm, job):
     return failed
 
 
-def connect(job, token_file=None):
-    """Return (vm, enrolled_at). Raises OtpRequired / ClientError."""
+def connect(job, token_file=None, read_profile=False):
+    """Return (vm, enrolled_at). Raises OtpRequired / ClientError.
+
+    read_profile: also read each car's profile (a command wants it, a poll
+    doesn't -- see _skip_profile_read())."""
     account_hash = _job_account_hash(job)
     # Home Assistant passes the token in the job and never uses a token file,
     # so nothing is created in its integration folder.
@@ -899,8 +946,11 @@ def connect(job, token_file=None):
         pin=str(job.get("pin", "")),
         token=saved_token,
         geocode_api_enable=geocode,
-        geocode_api_use_email=geocode,
+        geocode_api_use_email=False,
     )
+    if not read_profile or region not in _PROFILE_REGIONS:
+        _skip_profile_read(vm)
+    _soft_geocoding(vm)
 
     remaining = _cooldown_remaining_sec(_state_for_attempt(_auth_state_file(job), job))
     if remaining > 0:
@@ -1099,7 +1149,7 @@ def fetch(job, token_file=None):
                 f"live wake-up timed out after {int(timeout)}s — will retry next cycle"
             )
         elif "e" in err:
-            meta_note = f"live wake-up failed: {err['e']}"
+            meta_note = f"live wake-up failed: {error_text(err['e'], job)}"
     failed = _refresh_cached_state(vm, job)
 
     selected = _select_vehicles(vm, job.get("vin", ""))
@@ -1204,6 +1254,7 @@ def start_push(job, on_status, on_connection=None):
                         token=token)
     # one token lineage: the push side never refreshes or logs in itself
     vm.check_and_refresh_token = lambda: False
+    _skip_profile_read(vm)
     vm.set_push_status_callback(on_status)
     vm.set_push_connection_change_callback(on_connection)
     started = False
@@ -1264,7 +1315,7 @@ def run_command(job, token_file=None):
             f"(only {', '.join(spec['regions'])})"
         )
 
-    vm, _ = connect(job, token_file)
+    vm, enrolled_at = connect(job, token_file, read_profile=True)
     _refresh_cached_state(vm, job)
     selected = _select_vehicles(vm, job.get("vin", ""))
     if not selected:
@@ -1430,9 +1481,16 @@ def run_command(job, token_file=None):
                 "have received it; the vehicle's actual state is unknown "
                 "until its next status refresh"
             ) from exc
-        raise ClientError(f"{spec['method']} failed: {type(exc).__name__}: {exc}") from exc
+        raise ClientError(f"{spec['method']} failed: {error_text(exc, job)}") from exc
 
-    return {"ok": True, "command": name, "vehicleId": vehicle_id, "actionId": action_id}
+    result = {"ok": True, "command": name, "vehicleId": vehicle_id, "actionId": action_id}
+    # a caller that keeps the token itself (Home Assistant) gets back one that
+    # connect() renewed, or the next poll would sign in again with the old one
+    if isinstance(job.get("token"), dict):
+        tok = token_dict(vm, enrolled_at)
+        if tok and any(tok.get(k) != job["token"].get(k) for k in ("access_token", "refresh_token")):
+            result["token"] = tok
+    return result
 
 
 _WINDOW_STATES = {"closed": 0, "open": 1, "vent": 2}

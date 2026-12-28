@@ -469,6 +469,12 @@ with tempfile.TemporaryDirectory() as tmpdir:
     assert "cooldown" in seen, f"an APIError login rejection must trip the cooldown: {seen}"
     _CONTROL["fail"] = False
 
+# ---- the default 30-minute poll: failures that far apart still count as in a row ----
+_state = {}
+for _i in range(K.AUTH_FAILURE_THRESHOLD):
+    _state = K._record_auth_failure(_state, now=1000 + _i * 1800)
+assert _state.get("cooldownUntil"), "three failed 30-minute polls must start the pause"
+
 # ---- Home Assistant keeps the state in its own folder, not next to kia_client.py ----
 with tempfile.TemporaryDirectory() as tmpdir:
     try:

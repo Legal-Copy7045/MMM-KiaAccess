@@ -234,6 +234,33 @@ def test_charger_start_settle_delay_skips_alert_if_session_changed_during_sleep(
     print("-- charger start settle delay: a session that closes while the delayed start alert is asleep skips it, instead of firing stale numbers")
 
 
+def test_charger_events_during_the_stop_refresh():
+    """A repeated stop fires one alert; a new start keeps its own session."""
+    import asyncio
+
+    for second, want in (("off", ["charger_charging_stopped"]),
+                         ("on", ["charger_charging_started", "charger_charging_stopped"])):
+        coord = make_coordinator(options={"charger_status_entity": "binary_sensor.charger"})
+        _run(coord._async_charger_state_changed(_event(_FakeState("on"))))
+        coord.hass.bus.fired.clear()
+
+        async def _slow_refresh():
+            await asyncio.sleep(0.03)
+
+        coord.async_request_refresh = _slow_refresh
+
+        async def _both(state=second, c=coord):
+            stop = asyncio.ensure_future(c._async_charger_state_changed(_event(_FakeState("off"))))
+            await asyncio.sleep(0.01)
+            await c._async_charger_state_changed(_event(_FakeState(state)))
+            await stop
+
+        asyncio.run(_both())
+        assert sorted(d["reason"] for _, d in coord.hass.bus.fired) == want, second
+        assert (coord._charger_session is not None) is (second == "on")
+    print("-- charger events during the stop refresh: one stop alert, a new start is kept")
+
+
 def test_charger_unknown_state_ignored():
     coord = make_coordinator(options={"charger_status_entity": "binary_sensor.charger"})
     _run(coord._async_charger_state_changed(_event(_FakeState("unavailable"))))
@@ -520,6 +547,7 @@ ALL_TESTS = [
     test_charger_stop_prefers_away_rate_when_not_at_home,
     test_charger_stop_zero_away_rate_falls_back_to_home_not_free,
     test_charger_stop_includes_pct_duration_and_vehicle_name,
+    test_charger_events_during_the_stop_refresh,
     test_charger_power_entity_refines_stop_duration_and_finish_time,
     test_charger_power_changed_ignored_with_no_open_session_or_below_threshold,
     test_charger_stop_month_totals_are_calendar_month_not_rolling_30_days,

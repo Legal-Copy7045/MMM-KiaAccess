@@ -1,7 +1,12 @@
 {
   "_comment": "Last upstream versions reviewed and accounted for. Updated by the weekly kia_uvo review task.",
-  "kia_uvo": "v4.3.1",
-  "hyundai_kia_connect_api": "5.5.5",
-  "reviewed_at": "2026-12-21",
-  "open_alerts": []
+  "kia_uvo": "v4.4.0",
+  "hyundai_kia_connect_api": "5.11.0",
+  "reviewed_at": "2026-12-28",
+  "open_alerts": [
+    {
+      "version": "hyundai_kia_connect_api 5.9.0 (kia_uvo v4.4.0)",
+      "summary": "Canada EV departure/climate schedule (#1637): schedule_charging_and_climate still refuses it for Canada; emailed 2026-12-28, recommended adding it with tests."
+    }
+  ]
 }

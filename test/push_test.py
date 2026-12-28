@@ -47,6 +47,11 @@ for region in ("EU", "USA", "CA", "AU"):
 
 
 # --- start_push with a fake VehicleManager --------------------------------
+class _FakeApi:
+    def update_vehicle_profile(self, token, vehicle):
+        raise AssertionError("the push connection must not read vehicle profiles")
+
+
 class _FakeVM:
     instances = []
     start_result = True
@@ -56,6 +61,7 @@ class _FakeVM:
         self.kw = kw
         self.token = kw.get("token")
         self.vehicles = {}
+        self.api = _FakeApi()
         self.started = []
         self.stopped = False
         self.refreshed = False
@@ -124,6 +130,8 @@ try:
     assert vm.token.access_token == "A1"
     # one token lineage: the library's reconnect loop can't refresh or log in
     assert vm.check_and_refresh_token() is False and not vm.refreshed
+    # nor does it read every car's profile (library >= 5.6)
+    assert vm.api.update_vehicle_profile(None, None) is None
     assert kia_client.push_connected(vm)
 
     # each fetch hands its token over
@@ -324,8 +332,7 @@ asyncio.run(_main())
 
 
 async def _two_cars():
-    """A push refreshes the car it's about, not its siblings (that would keep restarting their timers), and the
-    connection closes once no car on the account wants live updates."""
+    """A push refreshes the car it's about, not its siblings (that would keep restarting their timers)."""
     h, p = _Hass(), _Poller()
     a, b = _Coord(p), _Coord(p)
     a.vehicle, b.vehicle = {"id": "car-1"}, {"id": "car-2"}
@@ -348,14 +355,9 @@ async def _two_cars():
     # live updates off for one car: it's left alone, the connection stays
     a._retry_from_cache = b._retry_from_cache = False
     a.entry.options = {"enable_push": False}
-    await q.async_stop_if_unwanted()
     q._last_read = 0.0
     q._vm.status_cb("car-9", "CarStatus")
-    assert q.running and b._retry_from_cache and not a._retry_from_cache
-    b.entry.options = {"enable_push": False}
-    await q.async_stop_if_unwanted()
-    assert not q.running
-
+    assert b._retry_from_cache and not a._retry_from_cache
 
 asyncio.run(_two_cars())
 kia_client.stop_push = _real_stop

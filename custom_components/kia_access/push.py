@@ -80,12 +80,6 @@ class AccountPush:
     def set_token(self, token) -> None:
         kia_client.set_push_token(self._vm, token)
 
-    async def async_stop_if_unwanted(self) -> None:
-        """After an entry unloads or changes its options: close the connection
-        when no car left on the account has live updates on."""
-        if self._vm is not None and not any(push_wanted(c.entry) for c in self._coordinators()):
-            await self.async_stop()
-
     async def async_stop(self) -> None:
         self._stopped = True
         if self._held is not None:

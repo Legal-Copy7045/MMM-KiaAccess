@@ -39,6 +39,7 @@ from .const import (
     VERSION,
 )
 from .coordinator import KiaAccessCoordinator
+from .push import push_wanted
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -449,8 +450,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 # connection (other cars on the account still use it until then)
                 await poller.push.async_stop()
                 hass.data.get(_ACCOUNTS_KEY, {}).pop(poller.account_hash, None)
-            else:
-                await poller.push.async_stop_if_unwanted()
+            elif not push_wanted(entry) and not any(
+                push_wanted(c.entry) for c in hass.data.get(DOMAIN, {}).values()
+                if getattr(c, "account_poller", None) is poller
+            ):
+                # live updates were just turned off for the account's last car
+                # that had them
+                await poller.push.async_stop()
         if not hass.data.get(DOMAIN):
             for spec in COMMANDS:
                 hass.services.async_remove(DOMAIN, spec["key"])
