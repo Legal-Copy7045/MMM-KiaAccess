@@ -43,3 +43,7 @@
   claim: Live updates (Europe CCI) never wake the car; a push only makes the integration read the server's cached values, at most once a minute per account.
   where: [README.md, CHANGELOG.md]
   code: ["custom_components/kia_access/push.py", "custom_components/kia_access/coordinator.py", "custom_components/kia_access/account_poll.py", "kia_client.py"]
+- id: CLM-012
+  claim: The MagicMirror module keeps the Kia token, the sign-in state and the vehicle cache in a hidden .data folder that MagicMirror doesn't serve, and each account uses only the MQTT and exporter settings from its own verified fetch.
+  where: [CHANGELOG.md]
+  code: ["node_helper.js", "kia_client.py", "kia_bridge.py", "exporter.js"]

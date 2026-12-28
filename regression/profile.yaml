@@ -3,7 +3,7 @@
 name: Kia Access
 type: ha-integration        # and a MagicMirror module (same repository, same releases)
 ui: true                    # the Lovelace cards (the MagicMirror screen is a manual check)
-report_tz: Europe/London
+report_tz: America/New_York
 version_file: VERSION
 changelog: CHANGELOG.md
 security_tools: "bandit -ll -ii (Python), pip-audit -r requirements.txt, npm audit --omit=dev --audit-level=high, the privacy guard; gitleaks runs in CI"
