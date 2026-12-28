@@ -2,6 +2,7 @@
 
 | Date (UTC) | Commit | Version | Audit | Pass | Fail | Skip | Manual due | Failing IDs | Findings | Report |
 |---|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-28 16:06 | `38ebb47` | 2.128.3 | full (full check) | 66 | 0 | 15 | 6 | none | 5 medium, 10 low, 2 info | [regression](https://claude.ai/artifact/32ztqL7aLzYL8EiBbim5T3) · [walkthrough](https://claude.ai/artifact/TsvrU3g957M8CwPyasUBnQ) |
 | 2026-12-25 16:48 | `477fc31` | 2.128.2 | full (full check) | 80 | 0 | 1 | 6 | none | 1 medium, 6 low, 3 info | [regression](https://claude.ai/artifact/32ztqL7aLzYL8EiBbim5T3) · [walkthrough](https://claude.ai/artifact/TsvrU3g957M8CwPyasUBnQ) |
 | 2026-12-21 15:17 | `9400b13` | 2.128.1 | full (full check) | 80 | 0 | 1 | 6 | none | 2 medium, 5 low, 2 info | [regression](https://claude.ai/artifact/32ztqL7aLzYL8EiBbim5T3) · [walkthrough](https://claude.ai/artifact/TsvrU3g957M8CwPyasUBnQ) |
 | 2026-12-14 16:49 | `74fc079` | 2.128.0 | full (full check) | 80 | 0 | 1 | 6 | none | 3 medium, 7 low, 2 info | [regression](https://claude.ai/artifact/32ztqL7aLzYL8EiBbim5T3) · [walkthrough](https://claude.ai/artifact/TsvrU3g957M8CwPyasUBnQ) |
