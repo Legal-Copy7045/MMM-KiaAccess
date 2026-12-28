@@ -42,6 +42,7 @@ def main():
     try:
         if job.get("command"):
             result = kia_client.run_command(job)
+            result.pop("token", None)  # as below
         else:
             result = kia_client.fetch(job)
             # the raw token is only for in-process HA callers — never expose it
@@ -51,10 +52,8 @@ def main():
         print(json.dumps(result))
     except kia_client.OtpRequired as exc:
         print(json.dumps({"ok": False, "error": str(exc)}))
-    except kia_client.ClientError as exc:
-        print(json.dumps({"ok": False, "error": str(exc)}))
     except Exception as exc:  # noqa: BLE001
-        print(json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"}))
+        print(json.dumps({"ok": False, "error": kia_client.error_text(exc, job)}))
     return 0
 
 

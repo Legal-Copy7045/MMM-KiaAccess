@@ -9,7 +9,7 @@ To update: HACS → Kia Access → Update, then restart Home Assistant. MagicMir
 
 ## [2.128.3] - 2026-12-28
 
-Library update from the weekly upstream review.
+Library update from the weekly upstream review, and fixes from the full check.
 
 ### Changed
 
@@ -31,6 +31,25 @@ Library update from the weekly upstream review.
 - Canada: the *Departure 1 / 2 time* sensors can now show the car's climate schedule (library 5.9.0).
 - Europe (CCI): live updates reconnect more reliably after a dropped connection (library 5.6.0).
 - Europe (CCI), Kia: the head unit software version and valet mode are now read on every poll (library 5.7.0).
+- The pause after repeated failed sign-ins now also starts at the default 30-minute polling. Before, polls that far
+  apart weren't counted as "in a row", so a rejected password was tried again at every poll.
+- Several cars on one account: signing in again (or *Reconfigure*) updates every car's entry, not only the one you
+  opened, and turning live updates off for all of them now closes the connection.
+- A sign-in renewed while sending a command is kept, so the next poll doesn't have to sign in again.
+- Charger alerts: a second status change while the car is being read no longer sends the *stopped* alert twice or
+  loses the next session.
+- A failed address lookup leaves the address out instead of failing the whole update.
+- **Card:** the climate temperature shows half degrees (21.5 °C) on cars set in Celsius, and a single button in a row
+  uses the full width on phones.
+
+### Security
+
+- **MagicMirror:** a mirror without MQTT or exporters can no longer be given one by a spoofed message, and a message that
+  names your account with another password, or another hourly request limit, is ignored. If you have several module
+  blocks, give them the same MQTT, exporter and limit settings; only the first block's are used.
+- The address lookup no longer sends your Kia login email to OpenStreetMap.
+- Error messages and logs no longer include the car's coordinates, the login email, a destination's address or the
+  car's VIN when a request or address lookup fails.
 
 ## [2.128.2] - 2026-12-25
 

@@ -1893,6 +1893,44 @@ assert disabled_legacy.unique_id == "USA:KIA:user@example.com:VIN1", (
 )
 
 
+# --- config_flow._finish() on reauth: every car of the account gets the new
+# password and token; another account keeps its own ---
+def _check_reauth_siblings():
+    import asyncio
+    from types import SimpleNamespace as NS
+
+    def entry(eid, user):
+        return NS(entry_id=eid, disabled_by=None,
+                  data={"username": user, "region": "EU", "brand": "KIA", "password": "old", "token": {"a": 1}})
+
+    entries = [entry("a", "morgan@example.com"), entry("b", "Morgan@example.com"), entry("c", "sam@example.com")]
+    reloaded = []
+
+    async def reload_(eid):
+        reloaded.append(eid)
+
+    flow = cf_mod.KiaAccessConfigFlow()
+    flow._reauth_entry = entries[0]
+    flow._job = {"password": "new", "pin": ""}
+    flow.async_abort = lambda reason: reason
+
+    async def go():
+        tasks = []
+        flow.hass = NS(
+            config_entries=NS(async_entries=lambda domain: entries, async_reload=reload_,
+                              async_update_entry=lambda e, data: setattr(e, "data", data)),
+            async_create_task=lambda coro: tasks.append(asyncio.ensure_future(coro)))
+        assert flow._finish({"a": 2}) == "reauth_successful"
+        await asyncio.gather(*tasks)
+
+    asyncio.run(go())
+    assert [e.data["password"] for e in entries] == ["new", "new", "old"]
+    assert [e.data["token"]["a"] for e in entries] == [2, 2, 1]
+    assert reloaded == ["a", "b"], reloaded
+
+
+_check_reauth_siblings()
+
 # --- config_flow._finish_with_uid(): re-running setup for a single-vehicle
 # account that already has a legacy blank-VIN entry must not silently create
 # a SECOND entry for the same physical car (v2.54's flow always resolves a
@@ -2200,6 +2238,10 @@ class _FakeServices:
         pass
 
 
+def _unload_entry(entry_id, push=True):
+    return type("E", (), {"entry_id": entry_id, "options": {"enable_push": push}})()
+
+
 _shared = type("P", (), {})()
 _shared.push = _FakePush()
 _shared.refcount = 2
@@ -2209,17 +2251,37 @@ _unload_hass.config_entries = _UnloadEntries()
 _unload_hass.services = _FakeServices()
 _unload_hass.data = {
     init.DOMAIN: {
-        "car1": type("C", (), {"account_poller": _shared})(),
-        "car2": type("C", (), {"account_poller": _shared})(),
+        "car1": type("C", (), {"account_poller": _shared, "entry": _unload_entry("car1")})(),
+        "car2": type("C", (), {"account_poller": _shared, "entry": _unload_entry("car2")})(),
     },
     init._ACCOUNTS_KEY: {"acct": _shared},
 }
-asyncio.run(init.async_unload_entry(_unload_hass, type("E", (), {"entry_id": "car1"})()))
+asyncio.run(init.async_unload_entry(_unload_hass, _unload_entry("car1")))
 assert _shared.push.stops == 0, "unloading one car must not close the account's live updates"
 assert "acct" in _unload_hass.data[init._ACCOUNTS_KEY]
-asyncio.run(init.async_unload_entry(_unload_hass, type("E", (), {"entry_id": "car2"})()))
+asyncio.run(init.async_unload_entry(_unload_hass, _unload_entry("car2")))
 assert _shared.push.stops == 1, "the last entry closes the live-update connection"
 assert "acct" not in _unload_hass.data[init._ACCOUNTS_KEY]
+# live updates turned off for one car, then for the other: the reload that
+# leaves no car wanting them closes the connection
+_shared.refcount = 2
+_unload_hass.data = {
+    init.DOMAIN: {
+        "car2": type("C", (), {"account_poller": _shared, "entry": _unload_entry("car2")})(),
+    },
+    init._ACCOUNTS_KEY: {"acct": _shared},
+}
+_unload_hass.data[init.DOMAIN]["car1"] = type(
+    "C", (), {"account_poller": _shared, "entry": _unload_entry("car1", push=False)})()
+asyncio.run(init.async_unload_entry(_unload_hass, _unload_entry("car1", push=False)))
+assert _shared.push.stops == 1, "the other car still wants live updates"
+_shared.refcount = 2
+_unload_hass.data[init.DOMAIN] = {
+    car: type("C", (), {"account_poller": _shared, "entry": _unload_entry(car, push=False)})()
+    for car in ("car1", "car2")
+}
+asyncio.run(init.async_unload_entry(_unload_hass, _unload_entry("car2", push=False)))
+assert _shared.push.stops == 2, "no car wants live updates any more"
 print("unload: live updates stay open until the account's last car unloads")
 
 print("ha_import_check: ok")

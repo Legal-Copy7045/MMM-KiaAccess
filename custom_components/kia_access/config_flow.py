@@ -570,18 +570,27 @@ class KiaAccessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     def _finish(self, token: dict | None) -> FlowResult:
         if self._reauth_entry is not None:
-            self.hass.config_entries.async_update_entry(
-                self._reauth_entry,
-                data={
-                    **self._reauth_entry.data,
-                    "password": self._job["password"],
-                    CONF_PIN: self._job.get(CONF_PIN, ""),
-                    CONF_TOKEN: token,
-                },
-            )
-            self.hass.async_create_task(
-                self.hass.config_entries.async_reload(self._reauth_entry.entry_id)
-            )
+            # every car (entry) of this account: one left on the old password
+            # would keep signing in with it
+            account = account_hash_for(self._reauth_entry)
+            siblings = [
+                e for e in self.hass.config_entries.async_entries(DOMAIN)
+                if e.entry_id != self._reauth_entry.entry_id and account_hash_for(e) == account
+            ]
+            for entry in [self._reauth_entry, *siblings]:
+                self.hass.config_entries.async_update_entry(
+                    entry,
+                    data={
+                        **entry.data,
+                        "password": self._job["password"],
+                        CONF_PIN: self._job.get(CONF_PIN, ""),
+                        CONF_TOKEN: token,
+                    },
+                )
+                if entry is self._reauth_entry or entry.disabled_by is None:
+                    self.hass.async_create_task(
+                        self.hass.config_entries.async_reload(entry.entry_id)
+                    )
             return self.async_abort(
                 reason="reconfigure_successful"
                 if getattr(self, "_reconfiguring", False)

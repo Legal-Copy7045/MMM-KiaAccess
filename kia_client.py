@@ -22,9 +22,11 @@ import json
 import logging
 import math
 import os
+import re
 import stat
 import threading
 import time
+import urllib.parse
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -118,7 +120,9 @@ def _auth_state_file(job) -> str:
 # token() again until it expires, so a broken login stops generating any
 # further traffic to Kia at all instead of merely slowing down.
 AUTH_FAILURE_THRESHOLD = 3
-AUTH_FAILURE_WINDOW_SEC = 15 * 60
+# longer than any polling interval: with a shorter window, the default 30-minute
+# polls never counted as "in a row" and the pause never started
+AUTH_FAILURE_WINDOW_SEC = 24 * 3600
 AUTH_COOLDOWN_BASE_MIN = 30
 AUTH_COOLDOWN_MAX_MIN = 240  # 4h ceiling -- still eventually retries on its own
 
@@ -333,7 +337,22 @@ class CommandUnconfirmed(ClientError):
 # ---------------------------------------------------------------------------
 # JSON helpers (shared with the bridge's vehicle dump)
 # ---------------------------------------------------------------------------
+def error_text(exc, job=None) -> str:
+    """An exception as text that is safe to log or show: a failed request
+    names its whole URL, and the address lookup's query string holds the
+    car's coordinates, while some Kia / Hyundai URLs hold the login email."""
+    text = str(exc) if isinstance(exc, ClientError) else f"{type(exc).__name__}: {exc}"
+    text = re.sub(r"((?:https?://|url: ?/)[^\s?'\")]*)\?[^\s'\")]*", r"\1?...", text)
+    user = str((job or {}).get("username") or "").strip()
+    if len(user) > 3:
+        for form in {user, urllib.parse.quote(user), urllib.parse.quote_plus(user)}:
+            text = re.sub(re.escape(form), "(account)", text, flags=re.IGNORECASE)
+    return text
+
+
 def jsonable(value):
+    if isinstance(value, float) and not math.isfinite(value):
+        return None  # NaN / infinity: not valid JSON, and no reading
     if isinstance(value, (datetime.datetime, datetime.date, datetime.time)):
         return value.isoformat()
     if isinstance(value, datetime.timezone):
@@ -700,6 +719,23 @@ def _skip_profile_read(vm):
         api.update_vehicle_profile = lambda token, vehicle: None
 
 
+def _soft_geocoding(vm):
+    """A failed address lookup (OpenStreetMap down, no connection) leaves the
+    address out instead of failing the whole fetch."""
+    api = getattr(vm, "api", None)
+    lookup = getattr(api, "update_geocoded_location", None)
+    if lookup is None:
+        return
+
+    def update_geocoded_location(*args, **kwargs):
+        try:
+            lookup(*args, **kwargs)
+        except Exception:  # noqa: BLE001 -- its text holds the car's position
+            pass
+
+    api.update_geocoded_location = update_geocoded_location
+
+
 def make_manager(job, saved_token=None):
     """Build a VehicleManager without logging in (used by the HA OTP flow)."""
     try:
@@ -718,9 +754,10 @@ def make_manager(job, saved_token=None):
         pin=str(job.get("pin", "")),
         token=saved_token,
         geocode_api_enable=geocode,
-        geocode_api_use_email=geocode,
+        geocode_api_use_email=False,
     )
     _skip_profile_read(vm)
+    _soft_geocoding(vm)
     return vm
 
 
@@ -802,7 +839,7 @@ def _refresh_cached_state(vm, job):
         except RateLimitingError:
             raise
         except (AuthenticationError, APIError) as exc:
-            failed[_vehicle_key(v)] = f"{type(exc).__name__}: {exc}"
+            failed[_vehicle_key(v)] = error_text(exc, job)
             first_exc = first_exc or exc
     if targets and len(failed) == len(targets):
         if isinstance(first_exc, AuthenticationError):
@@ -855,10 +892,11 @@ def connect(job, token_file=None, read_profile=False):
         pin=str(job.get("pin", "")),
         token=saved_token,
         geocode_api_enable=geocode,
-        geocode_api_use_email=geocode,
+        geocode_api_use_email=False,
     )
     if not read_profile or region not in _PROFILE_REGIONS:
         _skip_profile_read(vm)
+    _soft_geocoding(vm)
 
     remaining = _cooldown_remaining_sec(_state_for_attempt(_auth_state_file(job), job))
     if remaining > 0:
@@ -1057,7 +1095,7 @@ def fetch(job, token_file=None):
                 f"live wake-up timed out after {int(timeout)}s — will retry next cycle"
             )
         elif "e" in err:
-            meta_note = f"live wake-up failed: {err['e']}"
+            meta_note = f"live wake-up failed: {error_text(err['e'], job)}"
     failed = _refresh_cached_state(vm, job)
 
     selected = _select_vehicles(vm, job.get("vin", ""))
@@ -1222,7 +1260,7 @@ def run_command(job, token_file=None):
             f"(only {', '.join(spec['regions'])})"
         )
 
-    vm, _ = connect(job, token_file, read_profile=True)
+    vm, enrolled_at = connect(job, token_file, read_profile=True)
     _refresh_cached_state(vm, job)
     selected = _select_vehicles(vm, job.get("vin", ""))
     if not selected:
@@ -1388,9 +1426,16 @@ def run_command(job, token_file=None):
                 "have received it; the vehicle's actual state is unknown "
                 "until its next status refresh"
             ) from exc
-        raise ClientError(f"{spec['method']} failed: {type(exc).__name__}: {exc}") from exc
+        raise ClientError(f"{spec['method']} failed: {error_text(exc, job)}") from exc
 
-    return {"ok": True, "command": name, "vehicleId": vehicle_id, "actionId": action_id}
+    result = {"ok": True, "command": name, "vehicleId": vehicle_id, "actionId": action_id}
+    # a caller that keeps the token itself (Home Assistant) gets back one that
+    # connect() renewed, or the next poll would sign in again with the old one
+    if isinstance(job.get("token"), dict):
+        tok = token_dict(vm, enrolled_at)
+        if tok and any(tok.get(k) != job["token"].get(k) for k in ("access_token", "refresh_token")):
+            result["token"] = tok
+    return result
 
 
 _WINDOW_STATES = {"closed": 0, "open": 1, "vent": 2}

@@ -75,6 +75,33 @@ finally:
     VehicleManager.check_and_refresh_token = _orig_check
     kia_client.set_state_dir(None)
 
+# --- address lookup: no login email, and a failure doesn't fail the fetch ---
+_vm = kia_client.make_manager({"region": "EU", "brand": "KIA", "username": "morgan@example.com",
+                               "password": "x", "geocode": True})
+assert _vm.geocode_api_enable is True and _vm.geocode_api_use_email is False
+
+
+class _Api:
+    def update_geocoded_location(self, **kw):
+        raise ConnectionError("url: /reverse?lat=1&lon=2")
+
+
+_vm.api = _Api()
+kia_client._soft_geocoding(_vm)
+_vm.api.update_geocoded_location(token=None, vehicle=None)
+
+# --- error text never carries a query string or the login email -------------
+_text = kia_client.error_text(ConnectionError(
+    "HTTPSConnectionPool(host='x.example', port=443): Max retries exceeded with url: "
+    "/reverse?lat=40.7123&lon=-111.7456&email=alex%40example.com (Caused by Y)"),
+    {"username": "alex@example.com"})
+assert "40.7123" not in _text and "alex" not in _text and "Caused by Y" in _text, _text
+_text = kia_client.error_text(ConnectionError("url: /enrollment/details/Alex@example.com (Caused by Y)"),
+                              {"username": "alex@example.com"})
+assert "lex@" not in _text and "(account)" in _text, _text
+assert kia_client.error_text(kia_client.ClientError("set a VIN")) == "set a VIN"
+assert kia_client.jsonable(float("nan")) is None and kia_client.jsonable(1.5) == 1.5
+
 # a list of the library's enums is shown by value, not "CLASS.MEMBER"
 from hyundai_kia_connect_api.const import DRIVING_INSIGHT_FEATURE  # noqa: E402
 
