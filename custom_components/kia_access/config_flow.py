@@ -250,8 +250,8 @@ async def _discover_vehicles_for_entry(hass, entry) -> list[dict] | None:
         # instead of looking like the feature just isn't there
         _LOGGER.warning(
             "Kia Access: could not auto-discover vehicles for entry %s "
-            "(falling back to a plain VIN field in Configure): %s: %s",
-            entry.entry_id, type(err).__name__, err,
+            "(falling back to a plain VIN field in Configure): %s",
+            entry.entry_id, kia_client.error_text(err, job),
         )
         return None
     out = []

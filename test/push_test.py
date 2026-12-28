@@ -352,6 +352,12 @@ async def _two_cars():
     q._last_read = 0.0
     q._vm.status_cb("car-9", "CarStatus")
     assert a._retry_from_cache and b._retry_from_cache
+    # a car on the account that isn't in Home Assistant: nobody
+    a._retry_from_cache = b._retry_from_cache = False
+    q._last_read = 0.0
+    q._vm.vehicles = {"car-1": 1, "car-2": 1, "car-3": 1}
+    q._vm.status_cb("car-3", "CarStatus")
+    assert not a._retry_from_cache and not b._retry_from_cache
     # live updates off for one car: it's left alone, the connection stays
     a._retry_from_cache = b._retry_from_cache = False
     a.entry.options = {"enable_push": False}

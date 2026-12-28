@@ -134,7 +134,10 @@ class AccountPush:
         # so one busy car would keep putting off a parked one's own update
         # (its wake-up included). A push for a car we can't place reads all.
         ids = {str((getattr(c, "vehicle", None) or {}).get("id") or "") for c in wanting}
-        everyone = not pushed or "" in pushed or not pushed <= ids
+        # (one of the account's cars that isn't in Home Assistant, or has live
+        # updates off, is a car we can place: nothing to read)
+        account = {str(k) for k in (getattr(self._vm, "vehicles", None) or {})}
+        everyone = not pushed or "" in pushed or bool(pushed - ids - account)
         for coordinator in wanting:
             own = str((getattr(coordinator, "vehicle", None) or {}).get("id") or "")
             if not everyone and own not in pushed:

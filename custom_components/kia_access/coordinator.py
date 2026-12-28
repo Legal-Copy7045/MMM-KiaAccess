@@ -2503,9 +2503,14 @@ class KiaAccessCoordinator(DataUpdateCoordinator):
                     "message": str(err),
                 }
                 raise
-            except Exception:
+            except kia_client.ClientError:
                 self.last_action = {**self.last_action, "status": "failed"}
                 raise
+            except Exception as err:
+                self.last_action = {**self.last_action, "status": "failed"}
+                # a failed request's text can hold the login email or the car's id;
+                # every button and service shows (and logs) what's raised here
+                raise kia_client.ClientError(kia_client.error_text(err, job)) from None
             finally:
                 self.async_update_listeners()
                 await self.async_request_refresh()

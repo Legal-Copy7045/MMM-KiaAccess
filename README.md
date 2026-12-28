@@ -522,6 +522,8 @@ password out of `ps`. `argv[1]` or stdin also work.)
 It asks where to send the code (SMS / email), you paste the code back, and it writes a
 `.data/token-<hash>.json` (git-ignored, `chmod 600`, in a folder MagicMirror doesn't serve to the page), scoped to this
 account so a second `enroll.py` run for a different Kia account never overwrites it.
+Run it again after changing your Kia password or PIN: until then webhooks, MQTT and exporters
+stay off, because the saved sign-in belongs to the old password.
 `kia_bridge.py` then reuses and silently refreshes that token — no more prompts until
 Kia expires the refresh token (months away), at which point just run `enroll.py` again
 with the same `KIA_JOB`. If the module ever shows *"OTP enrollment required"*, that's

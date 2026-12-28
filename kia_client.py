@@ -26,6 +26,7 @@ import re
 import stat
 import threading
 import time
+import traceback
 import urllib.parse
 
 _LOGGER = logging.getLogger(__name__)
@@ -642,7 +643,50 @@ def token_dict(vm, enrolled_at=None):
     return tok
 
 
-def _save_token(token_file, vm, enrolled_at, account_hash=None):
+def login_tag(job, salt=None) -> dict:
+    """Which password and PIN a saved token belongs to: a salted, slow hash,
+    like the attempt fingerprint. A valid saved token answers whatever password
+    the job carries, so this is what tells MagicMirror's helper that a fetch
+    came with the account's own credentials."""
+    salt = salt or os.urandom(16).hex()
+    raw = json.dumps([str(job.get("password") or ""), str(job.get("pin") or "")])
+    return {"salt": salt, "hash": hashlib.pbkdf2_hmac(
+        "sha256", raw.encode("utf-8"), bytes.fromhex(salt), _ATTEMPT_KDF_ITERATIONS).hex()}
+
+
+def _login_check(token_file, job):
+    """(does the job's login match the saved token's, the tag to keep). A token
+    from before the tag existed counts as this job's, once."""
+    try:
+        with open(token_file, encoding="utf-8") as fh:
+            raw = json.load(fh)
+    except Exception:  # noqa: BLE001 -- no saved token: the sign-in proves it
+        return True, None
+    tag = raw.get("_kiaAccessLogin") if isinstance(raw, dict) else None
+    try:
+        if isinstance(tag, dict):
+            return hmac.compare_digest(str(tag["hash"]), login_tag(job, str(tag["salt"]))["hash"]), tag
+    except (KeyError, ValueError):
+        pass
+    return True, None
+
+
+def _watch_login(vm, job) -> list:
+    """Collects one item when the library signs in with the job's own password."""
+    seen: list = []
+    api = getattr(vm, "api", None)
+    login = getattr(api, "login", None)
+    if callable(login):
+        def watched(*args, **kwargs):
+            result = login(*args, **kwargs)
+            if job.get("password") and job["password"] in (*args, *kwargs.values()):
+                seen.append(True)
+            return result
+        api.login = watched
+    return seen
+
+
+def _save_token(token_file, vm, enrolled_at, account_hash=None, login=None):
     if vm.token is None:
         return
     # Write-then-rename (same pattern node_helper.js's persist() uses for the
@@ -666,6 +710,8 @@ def _save_token(token_file, vm, enrolled_at, account_hash=None):
         # account during the legacy-token.json migration.
         if account_hash:
             tok["_kiaAccessAccountHash"] = account_hash
+        if login:
+            tok["_kiaAccessLogin"] = login
         # Create already owner-only rather than open()-then-chmod(): the
         # latter briefly leaves the refresh token world/group-readable
         # (whatever the umask allows) between the write and the chmod call --
@@ -693,14 +739,15 @@ def _save_token(token_file, vm, enrolled_at, account_hash=None):
 # ---------------------------------------------------------------------------
 # --- the library's log lines hold nothing private ---------------------------
 _PRIVATE_KEYS = (
-    "lat|lon|lng|latitude|longitude|vin|vehicle_?id|vehicle_?key|ccid|regid|registration_?id|sid|"
-    "session_?id|rmtoken|access_?token|refresh_?token|id_?token|token|authorization|password|pin|pauth|otp|"
+    "lat|lon|lng|latitude|longitude|vin|vin_?key|vehicle_?id|vehicle_?identifier|vehicle_?key|ccid|regid|registration_?id|sid|"
+    "session_?id|\\w*token|\\w*cookie|set-cookie|authorization|password|pin|pauth|otp|"
     "otpkey|xid|email|e_?mail|phone|user_?id|user_?name|login_?id|first_?name|last_?name|nick_?name|address|"
-    "device_?id|cookie")
+    "(?:ccsp-)?device[_-]?id")
 _PRIVATE_RES = [
     # "lat": 12.3 / 'vin': 'X' (JSON or a Python dict in a log line, escaped or not)
     (re.compile(r"""(\\?["'](?:%s)\\?["']\s*:\s*)(\\?"[^"]*"|\\?'[^']*'|[^\s,}\]"'{\[]+)""" % _PRIVATE_KEYS, re.I),
      r"\1**"),
+    (re.compile(r"(\b\w*(?:token|password|cookie|sid)=)[^\s&;,'\")]+", re.I), r"\1**"),
     (re.compile(r"(session id\s+)\S+", re.I), r"\1**"),
     (re.compile(r"(Bearer\s+)[\w.~+/=-]+", re.I), r"\1**"),
     (re.compile(r"(/vehicles?/)[^/\s?'\"]{8,}", re.I), r"\1**"),
@@ -724,8 +771,14 @@ class _LibraryLogFilter(logging.Filter):
     def filter(self, record):
         try:
             record.msg, record.args = scrub(record.getMessage()), ()
+            if record.exc_info:  # the handler would print the exception's own text
+                record.exc_text = scrub("".join(traceback.format_exception(*record.exc_info)).rstrip())
+                record.exc_info = None
+            if record.stack_info:
+                record.stack_info = scrub(record.stack_info)
         except Exception:  # noqa: BLE001
             record.msg, record.args = "(message left out: it could not be checked)", ()
+            record.exc_info = record.exc_text = record.stack_info = None
         return True
 
 
@@ -983,6 +1036,9 @@ def connect(job, token_file=None, read_profile=False):
         pass
     transient = tuple(transient)
 
+    file_based = "token" not in job
+    login_ok, tag = _login_check(token_file, job) if file_based else (True, None)
+    signed_in = _watch_login(vm, job) if file_based else []
     try:
         vm.check_and_refresh_token()
     except AuthenticationOTPRequired as exc:
@@ -1005,8 +1061,11 @@ def connect(job, token_file=None, read_profile=False):
     # the caller manages the token itself (Home Assistant passes it in the job
     # and reads it back from fetch()'s meta["token"]), don't write anything into
     # the HACS-managed integration folder.
-    if "token" not in job:
-        _save_token(token_file, vm, enrolled_at, account_hash)
+    if file_based:
+        if signed_in and not login_ok:
+            login_ok, tag = True, None  # Kia has just accepted this password
+        _save_token(token_file, vm, enrolled_at, account_hash, tag or login_tag(job))
+        vm.kia_access_login_ok = login_ok
     return vm, enrolled_at
 
 
@@ -1104,7 +1163,9 @@ def fetch(job, token_file=None):
     timeout = float(_raw_to) if _raw_to is not None else 45.0
     # refresh:false (MM) or a zero/negative wake-up timeout (HA "Live wake-up
     # timeout = 0") both mean: don't wake the car, just read Kia's server cache.
-    if job.get("refresh", True) and timeout > 0:
+    # Nor for a job whose password isn't the one the saved token belongs to.
+    login_ok = getattr(vm, "kia_access_login_ok", True) is not False
+    if job.get("refresh", True) and timeout > 0 and login_ok:
         err = {}
 
         # wakeVin: wake only that vehicle even though every vehicle is read
@@ -1180,7 +1241,7 @@ def fetch(job, token_file=None):
     vehicles = [dump_vehicle(v, job.get("region", "USA"))
                 for v in selected if _vehicle_key(v) not in failed]
 
-    meta = {}
+    meta = {} if login_ok else {"loginDiffers": True}
     if failed:
         meta["vehicleErrors"] = failed
     if meta_note:

@@ -22,17 +22,22 @@ A goose keeps watch until the car first reports, and more fixes from the full ch
   card says every command does.
 - **Card:** one low 12V battery shows one alert, not both "critical" and "low". The range map highlights *Round trip*
   when it's set to start on it.
-- **Europe (CCI) live updates:** a car that reports often no longer keeps putting off another parked car's own updates.
+- **Europe (CCI) live updates:** a car that reports often no longer keeps putting off another parked car's own updates,
+  also when the busy car isn't in Home Assistant.
 - **Canada:** changing only the charge window's times can no longer switch scheduled charging off on a car that hasn't
   reported its schedule yet. Home Assistant asks for the missing settings instead.
 
 ### Security
 - The Kia/Hyundai library's own log lines no longer show sign-in details, vehicle numbers, email addresses or the car's
-  position, also with debug logging on. For India, the position was written to the normal log on every update.
+  position, also with debug logging on and in error details. For India, the position was written to the normal log on every update.
 - Downloaded diagnostics show an option's value only when it's known to be harmless; calendars, zones and entity names
   are hidden.
-- **MagicMirror:** a made-up message can't make the mirror wake the car when `refresh` is off, or start many fetches at
-  once.
+- **MagicMirror:** a made-up message with the wrong password can no longer set the mirror's webhook, MQTT or exporter
+  addresses, even when it arrives first after a restart. The saved sign-in now remembers which password it belongs to.
+  If you change your Kia password or PIN in `config.js`, run `enroll.py` again.
+- **MagicMirror:** such a message also can't make the mirror wake the car, mark your cars offline, or hold up your own
+  car's updates by starting many fetches.
+- A command that fails no longer shows the Kia login email in its error or the log, and neither does *Configure*.
 - **MagicMirror:** sign-in files left in the module folder by old versions move into `.data/` at start, also on a mirror
   that reads from Home Assistant.
 - **MagicMirror:** the Python download is checked against checksums stored in this project.

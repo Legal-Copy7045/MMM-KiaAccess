@@ -37,6 +37,7 @@ const CORE_TESTS = [
   "test/analytics_test.py",
   "test/account_poll_test.py",
   "test/fetch_wake_test.py",
+  "test/library_logs_test.py",
   "test/push_test.py"
 ];
 
