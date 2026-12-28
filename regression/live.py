@@ -14,7 +14,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-REPO = "Legal-Copy7045/MMM-KiaAccess"
+REPO = "suspicious-goose/MMM-KiaAccess"
 SKIP = 77
 
 

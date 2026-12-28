@@ -1,4 +1,4 @@
-# CI per the project standard (github.com/Legal-Copy7045/project-standards, STANDARD.md section 1).
+# CI per the project standard (github.com/suspicious-goose/project-standards, STANDARD.md section 1).
 #  - pull request: nothing while a draft; then the quick checks (node, python, versions, privacy, secrets) and each
 #    slow group (hass, hacs, browser) only when its files changed (.github/changes.yaml);
 #  - push to main: the private-terms check, and the release path when VERSION has no v<VERSION> tag yet
@@ -130,19 +130,19 @@ jobs:
   privacy:
     needs: changes
     if: github.event_name != 'push'
-    uses: Legal-Copy7045/project-standards/.github/workflows/privacy.yml@2e0a17c5d8cfb8788c58b3aac975456c4ec2aa0c # v1.7.1
+    uses: suspicious-goose/project-standards/.github/workflows/privacy.yml@2e0a17c5d8cfb8788c58b3aac975456c4ec2aa0c # v1.7.1
 
   privacy-denylist:
     needs: changes
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref_name == 'main')
-    uses: Legal-Copy7045/project-standards/.github/workflows/privacy.yml@2e0a17c5d8cfb8788c58b3aac975456c4ec2aa0c # v1.7.1
+    uses: suspicious-goose/project-standards/.github/workflows/privacy.yml@2e0a17c5d8cfb8788c58b3aac975456c4ec2aa0c # v1.7.1
     with: {denylist: true}
     secrets: inherit
 
   secrets:
     needs: changes
     if: github.event_name != 'push'
-    uses: Legal-Copy7045/project-standards/.github/workflows/gitleaks.yml@2e0a17c5d8cfb8788c58b3aac975456c4ec2aa0c # v1.7.1
+    uses: suspicious-goose/project-standards/.github/workflows/gitleaks.yml@2e0a17c5d8cfb8788c58b3aac975456c4ec2aa0c # v1.7.1
     with: {full-history: "${{ needs.changes.outputs.full == 'true' }}"}
 
   # ---------------------------------------------------------------- slow groups (only when their files changed)
@@ -213,7 +213,7 @@ jobs:
     if: needs.changes.outputs.release == 'true'
     permissions:
       contents: write
-    uses: Legal-Copy7045/project-standards/.github/workflows/release.yml@2e0a17c5d8cfb8788c58b3aac975456c4ec2aa0c # v1.7.1
+    uses: suspicious-goose/project-standards/.github/workflows/release.yml@2e0a17c5d8cfb8788c58b3aac975456c4ec2aa0c # v1.7.1
     with:
       title: "Kia Access"
 
