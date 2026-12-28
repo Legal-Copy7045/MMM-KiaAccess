@@ -411,7 +411,8 @@ def _energy_log(vehicle, imperial):
 
 def _flatten_scalar_seq(val):
     if isinstance(val, (list, tuple)):
-        parts = [str(x) for x in val if x is not None and x != ""]
+        parts = [str(x.value if isinstance(x, enum.Enum) else x)
+                 for x in val if x is not None and x != ""]
         return ", ".join(parts) if parts else None
     return val
 
@@ -679,6 +680,27 @@ def _region_brand(job):
     return region, brand
 
 
+# Regions whose vehicle profile a command uses: the shared EU-style API (which
+# side the driver sits on, which seats remote climate can heat). Canada's
+# profile only says whether the car has surround view, which Kia Access
+# doesn't use. Europe CCI's registers one more device with Kia on every read
+# and refuses commands from flags worked out for the app, so neither is read.
+_PROFILE_REGIONS = {1, 4, 5, 6, 7}
+
+
+def _skip_profile_read(vm):
+    """Stop the library reading every car's profile on this manager.
+
+    hyundai_kia_connect_api >= 5.6 reads it in initialize_vehicles(), meant
+    to run once per start. Kia Access builds a new manager for each poll, so
+    it would be one to three extra requests per car per poll against the
+    account's daily limit, for values a poll doesn't need: without them the
+    library keeps its own defaults, as before 5.6."""
+    api = getattr(vm, "api", None)
+    if hasattr(api, "update_vehicle_profile"):
+        api.update_vehicle_profile = lambda token, vehicle: None
+
+
 def make_manager(job, saved_token=None):
     """Build a VehicleManager without logging in (used by the HA OTP flow)."""
     try:
@@ -689,7 +711,7 @@ def make_manager(job, saved_token=None):
         ) from exc
     region, brand = _region_brand(job)
     geocode = bool(job.get("geocode", False))
-    return VehicleManager(
+    vm = VehicleManager(
         region=region,
         brand=brand,
         username=job["username"],
@@ -699,6 +721,8 @@ def make_manager(job, saved_token=None):
         geocode_api_enable=geocode,
         geocode_api_use_email=geocode,
     )
+    _skip_profile_read(vm)
+    return vm
 
 
 def _note_auth_failure(job, exc):
@@ -793,8 +817,11 @@ def _refresh_cached_state(vm, job):
     return failed
 
 
-def connect(job, token_file=None):
-    """Return (vm, enrolled_at). Raises OtpRequired / ClientError."""
+def connect(job, token_file=None, read_profile=False):
+    """Return (vm, enrolled_at). Raises OtpRequired / ClientError.
+
+    read_profile: also read each car's profile (a command wants it, a poll
+    doesn't -- see _skip_profile_read())."""
     account_hash = _job_account_hash(job)
     # Home Assistant passes the token in the job and never uses a token file,
     # so nothing is created in its integration folder.
@@ -831,6 +858,8 @@ def connect(job, token_file=None):
         geocode_api_enable=geocode,
         geocode_api_use_email=geocode,
     )
+    if not read_profile or region not in _PROFILE_REGIONS:
+        _skip_profile_read(vm)
 
     remaining = _cooldown_remaining_sec(_state_for_attempt(_auth_state_file(job), job))
     if remaining > 0:
@@ -1133,6 +1162,7 @@ def start_push(job, on_status, on_connection=None):
                         token=token)
     # one token lineage: the push side never refreshes or logs in itself
     vm.check_and_refresh_token = lambda: False
+    _skip_profile_read(vm)
     vm.set_push_status_callback(on_status)
     vm.set_push_connection_change_callback(on_connection)
     started = False
@@ -1193,7 +1223,7 @@ def run_command(job, token_file=None):
             f"(only {', '.join(spec['regions'])})"
         )
 
-    vm, _ = connect(job, token_file)
+    vm, _ = connect(job, token_file, read_profile=True)
     _refresh_cached_state(vm, job)
     selected = _select_vehicles(vm, job.get("vin", ""))
     if not selected:
