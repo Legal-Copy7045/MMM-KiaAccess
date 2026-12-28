@@ -23,14 +23,14 @@
   match: ['^unit:py:test/(auth_cooldown|token_file)_test\.py$', '^unit:js:test/requirements-pin\.test\.js$']
   manual: ["sign in with a real account (US and Europe)"]
 - feature: Live updates for Europe CCI cars (one push connection per account, cache-only refresh, one-minute throttle, token handed over by each fetch, stopped on unload)
-  match: ['^unit:py:test/push_test\.py$', '^unit:py:test/ha_import_check\.py$']
+  match: ['^unit:py:test/push_test\.py$', '^unit:py:test/library_logs_test\.py$', '^unit:py:test/ha_import_check\.py$']
   manual: ["Europe CCI car: lock it with the Kia/Hyundai app and see Home Assistant follow within about a minute, with Live updates connected on"]
 - feature: Canada charge window (set_off_peak_charging and the charge fields of the schedule; departures and climate refused)
   match: ['^unit:py:test/dump_vehicle_test\.py$']
 - feature: Lock, unlock and other commands reach the car
   match: ['^unit:py:test/dump_vehicle_test\.py$']
   manual: ["lock and unlock the real car from Home Assistant"]
-- feature: Lovelace card (car diagram, alerts, climate, doors, charging, find the car, status rows, the stale-data banner)
+- feature: Lovelace card (car diagram, alerts, climate, doors, charging, find the car, status rows, the stale-data banner, the goose on the no-data-yet note only)
   match: ['^page:chromium:page::(desktop|phone):card:', '^unit:js:test/card-freshness\.test\.js$']
 - feature: Range map card (Leaflet served by Home Assistant, no code from the internet)
   match: ['^page:chromium:page::(desktop|phone):range-map:', '^unit:js:test/card-leaflet-sri\.test\.js$']

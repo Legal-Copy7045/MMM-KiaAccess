@@ -1,6 +1,6 @@
 {
   "name": "mmm-kiaaccess",
-  "version": "2.128.3",
+  "version": "2.128.4",
   "description": "MagicMirror² module that shows configurable Kia Connect / Bluelink vehicle data (built for the Kia EV9)",
   "main": "MMM-KiaAccess.js",
   "scripts": {
@@ -12,7 +12,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Legal-Copy7045/MMM-KiaAccess.git"
+    "url": "https://github.com/suspicious-goose/MMM-KiaAccess.git"
   },
   "keywords": [
     "MagicMirror",

@@ -5,18 +5,18 @@
     "lovelace"
   ],
   "codeowners": [
-    "@Legal-Copy7045"
+    "@suspicious-goose"
   ],
   "config_flow": true,
-  "documentation": "https://github.com/Legal-Copy7045/MMM-KiaAccess",
+  "documentation": "https://github.com/suspicious-goose/MMM-KiaAccess",
   "integration_type": "device",
   "iot_class": "cloud_polling",
-  "issue_tracker": "https://github.com/Legal-Copy7045/MMM-KiaAccess/issues",
+  "issue_tracker": "https://github.com/suspicious-goose/MMM-KiaAccess/issues",
   "loggers": [
     "hyundai_kia_connect_api"
   ],
   "requirements": [
     "hyundai_kia_connect_api==5.11.0"
   ],
-  "version": "2.128.3"
+  "version": "2.128.4"
 }

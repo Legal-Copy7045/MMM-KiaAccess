@@ -73,6 +73,15 @@ def test_diagnostics_redact_vehicle_identity():
     print("-- diagnostics redact the nickname, vehicle id and registration date")
 
 
+def test_diagnostics_show_only_listed_options():
+    out = diagnostics._options({
+        "scan_interval": 30, "calendar_entities": ["calendar.morgan_example"], "home_charge_zone": "zone.home",
+        "charge_rates": "Lake house=0.2", "a_new_option": "private until listed", "zone_entities": []})
+    assert out == {"scan_interval": 30, "calendar_entities": "**REDACTED**", "home_charge_zone": "**REDACTED**",
+                   "charge_rates": "**REDACTED**", "a_new_option": "**REDACTED**", "zone_entities": []}, out
+    print("-- diagnostics show an option's value only when it's known to be harmless")
+
+
 def test_home_window_uses_given_local_hour():
     cfg = {"checks": {"notPluggedInHome": {"enabled": True, "graceMin": 0, "afterHour": 20, "beforeHour": 7}}}
     state = {"atHome": True, "plugged": False, "homeUnpluggedMin": 30, "canPlugIn": True}
@@ -92,5 +101,6 @@ if __name__ == "__main__":
     test_unknown_entry_id_is_refused()
     test_retry_flag_only_with_a_scheduled_retry()
     test_diagnostics_redact_vehicle_identity()
+    test_diagnostics_show_only_listed_options()
     test_home_window_uses_given_local_hour()
     print("all full check fix tests passed")

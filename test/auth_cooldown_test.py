@@ -130,6 +130,13 @@ s2 = {"consecutiveFailures": 2, "lastFailureAt": 0}
 s2 = K._record_auth_failure(s2, now=K.AUTH_FAILURE_WINDOW_SEC + 100)
 assert s2["consecutiveFailures"] == 1, "a failure long after the last one must not carry over the old streak"
 
+# Home Assistant polls every 30 minutes, MagicMirror backs off to 40: a login that keeps failing is still paused
+for gap in (30 * 60, 40 * 60):
+    s2 = {}
+    for n in range(3):
+        s2 = K._record_auth_failure(s2, now=n * gap)
+    assert s2.get("cooldownUntil"), f"3 failures {gap} s apart must pause sign-ins"
+
 # repeated cooldowns escalate (capped)
 s3 = {"cooldownsTriggered": 1}
 s3 = K._record_auth_failure(s3, now=0)

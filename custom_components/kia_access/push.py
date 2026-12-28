@@ -1,7 +1,7 @@
 """Live (push) updates for Europe (CCI) cars, one connection per account.
 
 The library keeps an MQTT connection open and calls back when a car reports
-new status. Each callback makes every coordinator for the account read Kia's
+new status. Each callback makes that car's coordinator read Kia's
 server cache, which the car has just updated -- never a wake-up, whatever
 "poll the car directly" says -- at most once per PUSH_REFRESH_MIN_SEC; a push
 inside that window is held until it ends, not dropped. The window counts
@@ -34,6 +34,7 @@ class AccountPush:
         self._held = None  # the timer for a push held by the throttle
         self._stopped = False
         self._last_read = 0.0  # when a push last triggered a cache read
+        self._pushed: set[str] = set()  # the cars whose push hasn't been read yet
 
     def _in_use(self) -> bool:
         # the poller is dropped once its last entry unloads (or fails setup)
@@ -84,6 +85,7 @@ class AccountPush:
         if self._held is not None:
             self._held()
             self._held = None
+        self._pushed.clear()
         vm, self._vm = self._vm, None
         if vm is not None:
             await self.hass.async_add_executor_job(kia_client.stop_push, vm)
@@ -91,7 +93,7 @@ class AccountPush:
 
     # --- library callbacks: these run on the library's own thread ---------
     def _on_status(self, vehicle_id, topic) -> None:
-        self._call_on_loop(self._push_received)
+        self._call_on_loop(lambda: self._push_received(vehicle_id))
 
     def _on_connection(self, connected) -> None:
         self._call_on_loop(self._update_entities)
@@ -105,8 +107,11 @@ class AccountPush:
             pass
 
     # --- on the event loop --------------------------------------------------
-    def _push_received(self) -> None:
-        if self._vm is None or self._held is not None:
+    def _push_received(self, vehicle_id=None) -> None:
+        if self._vm is None:
+            return
+        self._pushed.add(str(vehicle_id or ""))
+        if self._held is not None:
             return
         last = max(self.poller.last_fetched_at, self._last_read)
         wait = PUSH_REFRESH_MIN_SEC - (time.time() - last)
@@ -123,7 +128,20 @@ class AccountPush:
 
     def _refresh_from_cache(self) -> None:
         self._last_read = time.time()
-        for coordinator in self._coordinators():
+        pushed, self._pushed = self._pushed, set()
+        wanting = [c for c in self._coordinators() if push_wanted(c.entry)]
+        # Only the cars that pushed: a refresh restarts a coordinator's timer,
+        # so one busy car would keep putting off a parked one's own update
+        # (its wake-up included). A push for a car we can't place reads all.
+        ids = {str((getattr(c, "vehicle", None) or {}).get("id") or "") for c in wanting}
+        # (one of the account's cars that isn't in Home Assistant, or has live
+        # updates off, is a car we can place: nothing to read)
+        account = {str(k) for k in (getattr(self._vm, "vehicles", None) or {})}
+        everyone = not pushed or "" in pushed or bool(pushed - ids - account)
+        for coordinator in wanting:
+            own = str((getattr(coordinator, "vehicle", None) or {}).get("id") or "")
+            if not everyone and own not in pushed:
+                continue
             # the one-shot "read the cache" flag: this refresh never wakes the car
             coordinator._retry_from_cache = True  # noqa: SLF001
             self.hass.async_create_task(coordinator.async_request_refresh())

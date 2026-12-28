@@ -108,6 +108,62 @@ for (const bad of ["\\\\fileserver\\share\\python.exe", "//fileserver/share/pyth
   assert.strictEqual(helper._outputsFor(bare).mqtt, null);
 }
 
+// waking the car and the timeouts: from the first fetch that succeeded, however the username is spelled
+{
+  const helper = freshHelper(tmpCacheDir());
+  const real = Object.assign({}, base, { username: "real@example.invalid", refresh: false });
+  const spoof = Object.assign({}, real, { username: " REAL@example.invalid", refresh: true, forceRefreshTimeout: 45, fetchTimeout: 1e9 });
+  helper._withPinnedLimits(spoof); // a first message on its own pins nothing
+  helper._markVerified(real);
+  const got = helper._withPinnedLimits(spoof);
+  assert.strictEqual(got.refresh, false);
+  assert.strictEqual(got.fetchTimeout, undefined, "not set in config.js: the default");
+}
+
+// a valid saved sign-in answers any password: such a fetch proves nothing, even as the first one
+{
+  const helper = freshHelper(tmpCacheDir());
+  const real = Object.assign({}, base, { username: "real@example.invalid", mqtt: { url: "mqtt://broker.lakeview.test" } });
+  const spoof = Object.assign({}, real, { password: "GUESS", refresh: true, mqtt: { url: "mqtt://203.0.113.9" },
+    webhook: { url: "http://203.0.113.9/x" } });
+  const urls = [];
+  helper.mqttClient = (m) => ({ publish: () => urls.push(m.url) });
+  helper.onPayload(helper.identifierFor(spoof), spoof, { vehicle: { VIN: "VIN1" }, _meta: { loginDiffers: true } });
+  assert.strictEqual(helper.verifiedAccounts.size, 0);
+  assert.strictEqual(urls.length, 0);
+  helper.onPayload(helper.identifierFor(real), real, { vehicle: { VIN: "VIN1" }, _meta: {} });
+  assert.ok(urls.length > 0 && urls.every((u) => u === "mqtt://broker.lakeview.test"));
+  assert.ok(!helper._isForeign(real) && helper._isForeign(spoof));
+}
+
+// a fetch with another password touches nothing of the real account: no car is marked offline, no list replaced
+{
+  const helper = freshHelper(tmpCacheDir());
+  const real = Object.assign({}, base, { username: "real@example.invalid", vehicles: [{ vin: "CAR1" }, { vin: "CAR2" }] });
+  helper._markVerified(real);
+  helper._retireRemovedFromConfig(helper.identifierFor(real), real);
+  const before = JSON.stringify(helper.rotateVins);
+  const retired = [];
+  helper._retireVehicle = (...a) => retired.push(a);
+  helper.handleFetch(Object.assign({}, real, { password: "wrong", vehicles: [{ vin: "X" }] }));
+  assert.strictEqual(retired.length, 0);
+  assert.strictEqual(JSON.stringify(helper.rotateVins), before);
+}
+
+// made-up accounts: a few Python processes at once, a bounded table, and never in the real account's way
+{
+  const helper = freshHelper(tmpCacheDir());
+  const real = Object.assign({}, base, { username: "real@example.invalid" });
+  helper._markVerified(real);
+  spawned.length = 0;
+  for (let i = 0; i < 50; i++) helper.handleFetch(Object.assign({}, base, { username: `u${i}@example.invalid` }));
+  assert.ok(spawned.length <= 4, "at most 4 bridges at once: " + spawned.length);
+  assert.ok(helper.knownIds.size <= 32);
+  const n = spawned.length;
+  helper.handleFetch(real);
+  assert.strictEqual(spawned.length, n + 1, "the real account still fetches");
+}
+
 // a mirror with no MQTT/exporter pins "none": a later fetch, for the same
 // account or another, can't add one
 {
@@ -270,4 +326,6 @@ for (const bad of ["\\\\fileserver\\share\\python.exe", "//fileserver/share/pyth
 
 cp.spawn = realSpawn;
 void logger;
+// the stubbed bridges never finish: don't wait for their 90 s kill timers
 console.log("all node-helper-socket-trust tests passed");
+process.exit(0);

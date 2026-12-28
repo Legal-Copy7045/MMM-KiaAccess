@@ -48,7 +48,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # its new account-scoped name the first time either enroll.py or a normal
 # fetch touches it.
 from kia_client import (  # noqa: E402
-    REGION_INT, BRAND_INT, account_token_file, _account_hash, _migrate_legacy_token
+    REGION_INT, BRAND_INT, account_token_file, _account_hash, _migrate_legacy_token, login_tag
 )
 
 
@@ -185,6 +185,7 @@ def main():
     # Identity tag -- see kia_client._migrate_legacy_token()'s comment: it's
     # what stops a LATER account's setup from ever adopting this file.
     tok["_kiaAccessAccountHash"] = account_hash
+    tok["_kiaAccessLogin"] = login_tag(job)  # see kia_client.login_tag()
     # Write-then-rename, same as kia_client._save_token()'s own token
     # writes: a catastrophic interruption mid-write can never leave
     # token_file itself truncated/corrupt, since it's only ever replaced

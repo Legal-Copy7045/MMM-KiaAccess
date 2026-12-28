@@ -7,6 +7,41 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 To update: HACS → Kia Access → Update, then restart Home Assistant. MagicMirror:
 `cd ~/MagicMirror/modules/MMM-KiaAccess && git pull && npm install`, then restart MagicMirror.
 
+## [2.128.4] - 2026-12-28
+
+A goose keeps watch until the car first reports, and more fixes from the full check.
+
+### Changed
+- The Home Assistant card's "No data from the car yet" note has a small goose peeking into its corner. He goes as soon
+  as the car reports, and never appears in a warning.
+- Install, update and support links use the project's new address, github.com/suspicious-goose/MMM-KiaAccess. The old
+  links still redirect.
+
+### Fixed
+- **Card:** when the car's state is unknown or old, *Start climate* and *Stop climate* ask first, as the note on the
+  card says every command does.
+- **Card:** one low 12V battery shows one alert, not both "critical" and "low". The range map highlights *Round trip*
+  when it's set to start on it.
+- **Europe (CCI) live updates:** a car that reports often no longer keeps putting off another parked car's own updates,
+  also when the busy car isn't in Home Assistant.
+- **Canada:** changing only the charge window's times can no longer switch scheduled charging off on a car that hasn't
+  reported its schedule yet. Home Assistant asks for the missing settings instead.
+
+### Security
+- The Kia/Hyundai library's own log lines no longer show sign-in details, vehicle numbers, email addresses or the car's
+  position, also with debug logging on and in error details. For India, the position was written to the normal log on every update.
+- Downloaded diagnostics show an option's value only when it's known to be harmless; calendars, zones and entity names
+  are hidden.
+- **MagicMirror:** a made-up message with the wrong password can no longer set the mirror's webhook, MQTT or exporter
+  addresses, even when it arrives first after a restart. The saved sign-in now remembers which password it belongs to.
+  If you change your Kia password or PIN in `config.js`, run `enroll.py` again.
+- **MagicMirror:** such a message also can't make the mirror wake the car, mark your cars offline, or hold up your own
+  car's updates by starting many fetches.
+- A command that fails no longer shows the Kia login email in its error or the log, and neither does *Configure*.
+- **MagicMirror:** sign-in files left in the module folder by old versions move into `.data/` at start, also on a mirror
+  that reads from Home Assistant.
+- **MagicMirror:** the Python download is checked against checksums stored in this project.
+
 ## [2.128.3] - 2026-12-28
 
 Library update from the weekly upstream review, and fixes from the full check.

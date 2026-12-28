@@ -4,7 +4,7 @@ blueprint:
     Runs the Lock / Start charge buttons on the push notifications from the
     "vehicle alerts to your phone" blueprint. Add this once.
   domain: automation
-  source_url: https://github.com/Legal-Copy7045/MMM-KiaAccess/blob/main/blueprints/automation/kia_access/notification_actions.yaml
+  source_url: https://github.com/suspicious-goose/MMM-KiaAccess/blob/main/blueprints/automation/kia_access/notification_actions.yaml
   input:
     entry_id:
       name: Kia Access account (optional)

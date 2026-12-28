@@ -128,6 +128,26 @@ def _migration_never_steals_a_tagged_file(tmp):
 with_tmp_module_dir(_migration_never_steals_a_tagged_file)
 
 
+# ---- the saved token knows which password it belongs to ----
+def _login_belongs_to_the_token(tmp):
+    job = {"region": "USA", "brand": "KIA", "username": "alice@example.com", "password": "right", "pin": "1"}
+    path = kia_client.account_token_file(job)
+    assert kia_client._login_check(path, job) == (True, None), "no saved token: the sign-in proves the password"
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump({"refresh_token": "T"}, fh)
+    assert kia_client._login_check(path, job) == (True, None), "a token from before the tag is taken over once"
+    tag = kia_client.login_tag(job)
+    assert "right" not in json.dumps(tag)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump({"refresh_token": "T", "_kiaAccessLogin": tag}, fh)
+    assert kia_client._login_check(path, job) == (True, tag)
+    for other in ({"password": "GUESS"}, {"pin": "2"}, {"password": ""}):
+        assert kia_client._login_check(path, {**job, **other}) == (False, tag), other
+
+
+with_tmp_module_dir(_login_belongs_to_the_token)
+
+
 # ---- _save_token(): two accounts saving concurrently-ish must never
 # clobber each other's file, and switching context A -> B -> A must read
 # back exactly what each account itself last saved (not the other's) ----

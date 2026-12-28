@@ -11,7 +11,7 @@ before reporting an issue.
 
 Use GitHub's private vulnerability reporting:
 **Security → Report a vulnerability** on this repository
-(<https://github.com/Legal-Copy7045/MMM-KiaAccess/security/advisories/new>).
+(<https://github.com/suspicious-goose/MMM-KiaAccess/security/advisories/new>).
 
 You'll get an acknowledgement within a few days. Once a fix is released,
 the advisory is published with credit unless you ask otherwise.

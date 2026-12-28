@@ -109,7 +109,7 @@ const groupsJson = JSON.stringify(
   ])
 );
 
-const html = `<!doctype html><html><head><meta charset="utf-8">
+const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MMM-KiaAccess — car diagram states</title>
 <style>
 :root{color-scheme:dark}

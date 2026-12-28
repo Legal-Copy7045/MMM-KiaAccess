@@ -286,8 +286,8 @@
         "<ha-card><div class='krm-wrap'>" +
         "<div id='krm-map' style='height:" + h + "px'></div>" +
         "<div class='krm-ctl'>" +
-        "<button data-m='one' aria-pressed='true'>One way</button>" +
-        "<button data-m='round'>Round trip</button>" +
+        "<button data-m='one' aria-pressed='" + (this._mode !== "round") + "'>One way</button>" +
+        "<button data-m='round' aria-pressed='" + (this._mode === "round") + "'>Round trip</button>" +
         "</div>" +
         "<div class='krm-cap' data-cap></div>" +
         "</div></ha-card><style>" + STYLE + "</style>";

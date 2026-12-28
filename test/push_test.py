@@ -329,5 +329,42 @@ async def _main():
 
 
 asyncio.run(_main())
+
+
+async def _two_cars():
+    """A push refreshes the car it's about, not its siblings (that would keep restarting their timers)."""
+    h, p = _Hass(), _Poller()
+    a, b = _Coord(p), _Coord(p)
+    a.vehicle, b.vehicle = {"id": "car-1"}, {"id": "car-2"}
+    h.data["kia_access"] = {"a": a, "b": b}
+    q = push.AccountPush(h, p)
+    await q.async_ensure_started(_job())
+    q._vm.status_cb("car-1", "CarStatus")
+    assert a._retry_from_cache and not b._retry_from_cache and len(h.tasks) == 1
+    # held: both cars that pushed meanwhile are read
+    a._retry_from_cache = False
+    q._vm.status_cb("car-2", "CarStatus")
+    q._vm.status_cb("car-1", "CarStatus")
+    _later.pop()[1](None)
+    assert a._retry_from_cache and b._retry_from_cache
+    # an unknown car: everyone
+    a._retry_from_cache = b._retry_from_cache = False
+    q._last_read = 0.0
+    q._vm.status_cb("car-9", "CarStatus")
+    assert a._retry_from_cache and b._retry_from_cache
+    # a car on the account that isn't in Home Assistant: nobody
+    a._retry_from_cache = b._retry_from_cache = False
+    q._last_read = 0.0
+    q._vm.vehicles = {"car-1": 1, "car-2": 1, "car-3": 1}
+    q._vm.status_cb("car-3", "CarStatus")
+    assert not a._retry_from_cache and not b._retry_from_cache
+    # live updates off for one car: it's left alone, the connection stays
+    a._retry_from_cache = b._retry_from_cache = False
+    a.entry.options = {"enable_push": False}
+    q._last_read = 0.0
+    q._vm.status_cb("car-9", "CarStatus")
+    assert b._retry_from_cache and not a._retry_from_cache
+
+asyncio.run(_two_cars())
 kia_client.stop_push = _real_stop
 print("push tests passed")

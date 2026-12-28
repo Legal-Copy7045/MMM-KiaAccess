@@ -1,6 +1,6 @@
 # Kia Access — one shared engine for Home Assistant **and** MagicMirror²
 
-[![CI](https://github.com/Legal-Copy7045/MMM-KiaAccess/actions/workflows/ci.yml/badge.svg)](https://github.com/Legal-Copy7045/MMM-KiaAccess/actions/workflows/ci.yml)
+[![CI](https://github.com/suspicious-goose/MMM-KiaAccess/actions/workflows/ci.yml/badge.svg)](https://github.com/suspicious-goose/MMM-KiaAccess/actions/workflows/ci.yml)
 
 ## TL;DR
 
@@ -60,7 +60,7 @@ Both → **C** — the car is woken once, by HA; no Python or OTP on the mirror.
 **B — MagicMirror, standalone** ([full steps](#b--magicmirror-only))
 ```bash
 cd ~/MagicMirror/modules
-git clone https://github.com/Legal-Copy7045/MMM-KiaAccess.git
+git clone https://github.com/suspicious-goose/MMM-KiaAccess.git
 cd MMM-KiaAccess && npm install        # builds ./venv + installs the Python dep
 ```
 Then run the one-time OTP enrollment (`enroll.py`) and add the module block to
@@ -109,7 +109,7 @@ time-boxed and falls back to the cache.
   way to attribute the split from the data the car reports).
 
 Tested on a **Kia EV9 (Kia USA)** — other combinations use the same library but
-are less battle-tested; [open an issue](https://github.com/Legal-Copy7045/MMM-KiaAccess/issues)
+are less battle-tested; [open an issue](https://github.com/suspicious-goose/MMM-KiaAccess/issues)
 if something looks off. Kia USA / CA needs a **one-time OTP** (SMS / email code)
 on first login — HA asks in the config flow, the mirror has `enroll.py`. The
 Kia US / CA API reports °F / miles; the engine normalises to °C / km and the
@@ -226,7 +226,7 @@ API, not from Kia. So:
 ### A · Home Assistant
 
 1. **Install the integration.** HACS → ⋮ → **Custom repositories** → add
-   `https://github.com/Legal-Copy7045/MMM-KiaAccess`, category **Integration** →
+   `https://github.com/suspicious-goose/MMM-KiaAccess`, category **Integration** →
    **Download** → **restart Home Assistant**.
    (Or copy `custom_components/kia_access/` into `config/custom_components/` and
    restart.)
@@ -435,7 +435,7 @@ The module polls the Kia / Hyundai cloud directly through a small Python bridge
 
 ```bash
 cd ~/MagicMirror/modules
-git clone https://github.com/Legal-Copy7045/MMM-KiaAccess.git
+git clone https://github.com/suspicious-goose/MMM-KiaAccess.git
 cd MMM-KiaAccess
 npm install          # runs setup_python.js: builds ./venv and installs the Python dep
 ```
@@ -522,6 +522,8 @@ password out of `ps`. `argv[1]` or stdin also work.)
 It asks where to send the code (SMS / email), you paste the code back, and it writes a
 `.data/token-<hash>.json` (git-ignored, `chmod 600`, in a folder MagicMirror doesn't serve to the page), scoped to this
 account so a second `enroll.py` run for a different Kia account never overwrites it.
+Run it again after changing your Kia password or PIN: until then webhooks, MQTT and exporters
+stay off, because the saved sign-in belongs to the old password.
 `kia_bridge.py` then reuses and silently refreshes that token — no more prompts until
 Kia expires the refresh token (months away), at which point just run `enroll.py` again
 with the same `KIA_JOB`. If the module ever shows *"OTP enrollment required"*, that's
@@ -539,7 +541,7 @@ on the mirror**, and the car is only ever woken by HA.
 
 ```bash
 cd ~/MagicMirror/modules
-git clone https://github.com/Legal-Copy7045/MMM-KiaAccess.git
+git clone https://github.com/suspicious-goose/MMM-KiaAccess.git
 cd MMM-KiaAccess
 npm install
 ```
@@ -1390,6 +1392,11 @@ to individual retained topics; set `mqtt.publishRaw: true` if you want it. The
 `kia/ev9/state` JSON blob still contains everything (turn it off with
 `publishJson: false`).
 
+With several module blocks, give each the same `mqtt` and `exporter` settings:
+the first account to fetch decides them (or that there are none) until
+MagicMirror restarts, so a made-up message can't send your car's data
+elsewhere.
+
 The VIN scoping above applies whether you're using `vehicles: [...]` to
 rotate through several cars in one module block, running one module block
 per car (each its own `vin:`), or even a single car with no `vehicles:` at
@@ -1630,7 +1637,7 @@ action:
 > HACS redownload) lights it up with no config change. Progress is tracked by
 > the monthly upstream check. (If you can capture one Send-To-Car request from
 > the Kia app, a US `set_navigation` implementation could be contributed —
-> [open an issue](https://github.com/Legal-Copy7045/MMM-KiaAccess/issues).)
+> [open an issue](https://github.com/suspicious-goose/MMM-KiaAccess/issues).)
 
 ## Windows, valet mode, schedules (EU / AU / NZ / IN / CN / BR)
 
