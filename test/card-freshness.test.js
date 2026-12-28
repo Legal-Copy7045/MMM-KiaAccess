@@ -19,13 +19,13 @@ f = KiaAccessCard._freshness("2026-11-29T13:00:00Z", known, now);
 assert.strictEqual(f.unsure, false, "23 hours is still trusted (a parked car with polling off)");
 
 f = KiaAccessCard._freshness("2026-11-28T10:00:00Z", known, now);
-assert.ok(f.unsure && /2 days ago/.test(f.text), f.text);
+assert.ok(f.unsure && !f.never && /2 days ago/.test(f.text), f.text);
 
 f = KiaAccessCard._freshness("2026-11-29T10:00:00Z", known, now);
 assert.ok(f.unsure && /26 hours ago/.test(f.text), f.text);
 
 f = KiaAccessCard._freshness("unknown", known, now);
-assert.ok(f.unsure && /No data/.test(f.text), "no report time: unknown");
+assert.ok(f.unsure && f.never && /No data/.test(f.text), "no report time: unknown");
 
 f = KiaAccessCard._freshness("2026-11-30T11:00:00Z", { locked: null, batteryPct: null, charging: null }, now);
 assert.ok(f.unsure && /No data/.test(f.text), "nothing known about the car: unknown");

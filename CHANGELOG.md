@@ -7,6 +7,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 To update: HACS → Kia Access → Update, then restart Home Assistant. MagicMirror:
 `cd ~/MagicMirror/modules/MMM-KiaAccess && git pull && npm install`, then restart MagicMirror.
 
+## [2.128.3] - 2026-12-28
+
+A goose keeps watch until the car first reports.
+
+### Changed
+- The Home Assistant card's "No data from the car yet" note has a small goose peeking into its corner. He goes as soon
+  as the car reports, and never appears in a warning.
+
 ## [2.128.2] - 2026-12-25
 
 The mirror now says why it can't reach Home Assistant.
