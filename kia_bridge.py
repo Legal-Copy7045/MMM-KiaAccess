@@ -50,11 +50,11 @@ def main():
                 result["meta"].pop("token", None)
         print(json.dumps(result))
     except kia_client.OtpRequired as exc:
-        print(json.dumps({"ok": False, "error": str(exc)}))
+        print(json.dumps({"ok": False, "error": kia_client.scrub_error(exc, job)}))
     except kia_client.ClientError as exc:
-        print(json.dumps({"ok": False, "error": str(exc)}))
+        print(json.dumps({"ok": False, "error": kia_client.scrub_error(exc, job)}))
     except Exception as exc:  # noqa: BLE001
-        print(json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"}))
+        print(json.dumps({"ok": False, "error": kia_client.scrub_error(f"{type(exc).__name__}: {exc}", job)}))
     return 0
 
 

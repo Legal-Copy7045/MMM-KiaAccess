@@ -571,6 +571,12 @@
       );
     }
 
+    // The state shown is unknown or old: the climate buttons ask first too,
+    // as the banner says every command does.
+    _confirmIfUnsure(what) {
+      return !this._unsure || window.confirm(what + " — send this to the car?");
+    }
+
     _callCommand(key, needsConfirm) {
       if (!this._hass || this._tooSoon(key)) return;
       var spec = CMD_BY_KEY[key] || {};
@@ -889,9 +895,13 @@
 
     _startClimate() {
       if (!this._hass || this._tooSoon("start_climate")) return;
-      if (!this._confirmIfUnconfirmed("start_climate")) return;
       var c = this._clim();
       var bounds = this._climBounds();
+      var displayF = this._tempUnit() === "F";
+      var shown = Math.round(convertTemp(c.temp, bounds.fahrenheit, displayF)) +
+        (displayF ? " °F" : " °C");
+      if (!this._confirmIfUnsure("Start climate at " + shown + " for " + c.duration + " min")) return;
+      if (!this._confirmIfUnconfirmed("start_climate")) return;
       var data = {
         // always the vehicle's own native unit -- matches what
         // coordinator.py's build_climate_options() sends for the native
@@ -904,15 +914,13 @@
         steering_wheel: c.wheel ? 2 : 0
       };
       if (this._entryId) data.entry_id = this._entryId;
-      var displayF = this._tempUnit() === "F";
-      var shown = Math.round(convertTemp(c.temp, bounds.fahrenheit, displayF)) +
-        (displayF ? " °F" : " °C");
       this._hass.callService("kia_access", "start_climate", data);
       this._climNote("Starting climate at " + shown + " for " + c.duration + " min…");
     }
 
     _stopClimate() {
       if (!this._hass || this._tooSoon("stop_climate")) return;
+      if (!this._confirmIfUnsure("Stop climate")) return;
       if (!this._confirmIfUnconfirmed("stop_climate")) return;
       var data = {};
       if (this._entryId) data.entry_id = this._entryId;
@@ -1162,6 +1170,7 @@
       var note = st.attributes.note
         ? "<div class='ka-warn'>" + esc(st.attributes.note) + "</div>" : "";
       var fresh = KiaAccessCard._freshness(st.state, state, Date.now());
+      this._unsure = fresh.unsure;
       var staleNote = fresh.text ? "<div class='ka-stale" + (fresh.never ? " ka-never" : "") +
         "' role='status'>" + esc(fresh.text) +
         (fresh.never ? "<img class='ka-goose' alt='' width='38' height='36' src='" + GOOSE + "'>" : "") + "</div>" : "";

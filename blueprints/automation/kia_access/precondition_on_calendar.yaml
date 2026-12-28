@@ -7,7 +7,7 @@ blueprint:
 
     Needs the Kia Access integration (kia_access.start_climate).
   domain: automation
-  source_url: https://github.com/Legal-Copy7045/MMM-KiaAccess/blob/main/blueprints/automation/kia_access/precondition_on_calendar.yaml
+  source_url: https://github.com/suspicious-goose/MMM-KiaAccess/blob/main/blueprints/automation/kia_access/precondition_on_calendar.yaml
   input:
     calendar:
       name: Calendar

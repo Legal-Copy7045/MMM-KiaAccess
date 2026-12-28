@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8">
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MMM-KiaAccess — car diagram states</title>
 <style>
 :root{color-scheme:dark}
@@ -423,8 +423,12 @@ Front of the car is up. Animations play live here; car-states.png is a snapshot.
     var rankOf = function (lvl) { return rank[lvl] || 9; };
     var seen = {};
     var out = [];
+    // one low battery, one alert: "critical" already says it's low
+    var on = {};
+    conds.forEach(function (c) { if (c && c.active === true) on[c.reason] = true; });
     conds.forEach(function (c) {
       if (!c || c.active !== true) return;
+      if (/_low$/.test(c.reason || "") && on[c.reason.replace(/_low$/, "_critical")]) return;
       if (c.level !== "warning" && c.level !== "critical") return;
       var label = ALERT_LABELS[c.reason] || humaniseReason(c.reason);
       var key = label.toLowerCase();

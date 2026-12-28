@@ -23,6 +23,7 @@ import json
 import logging
 import math
 import os
+import re
 import stat
 import threading
 import time
@@ -119,7 +120,9 @@ def _auth_state_file(job) -> str:
 # token() again until it expires, so a broken login stops generating any
 # further traffic to Kia at all instead of merely slowing down.
 AUTH_FAILURE_THRESHOLD = 3
-AUTH_FAILURE_WINDOW_SEC = 15 * 60
+# Longer than any poll or retry interval (Home Assistant polls every 30 min by
+# default, MagicMirror backs off to 40), or the failures never add up.
+AUTH_FAILURE_WINDOW_SEC = 6 * 3600
 AUTH_COOLDOWN_BASE_MIN = 30
 AUTH_COOLDOWN_MAX_MIN = 240  # 4h ceiling -- still eventually retries on its own
 
@@ -253,17 +256,20 @@ def _migrate_legacy_token(token_file, account_hash) -> None:
     already tagged for a DIFFERENT account must never be adopted here, or a
     second account set up after the first already migrated would silently
     steal the first account's still-in-use token."""
-    if os.path.exists(token_file) or not os.path.exists(DEFAULT_TOKEN_FILE):
+    # node_helper.js moves an old token.json into the private folder at start
+    legacy = next((p for p in (DEFAULT_TOKEN_FILE, os.path.join(_private_dir(), "token.json"))
+                   if os.path.exists(p)), None)
+    if legacy is None or os.path.exists(token_file):
         return
     try:
-        with open(DEFAULT_TOKEN_FILE, encoding="utf-8") as fh:
+        with open(legacy, encoding="utf-8") as fh:
             raw = json.load(fh)
     except Exception:
         return  # unreadable/corrupt -- not a safe migration candidate
     if not (isinstance(raw, dict) and not raw.get("_kiaAccessAccountHash")):
         return  # already tagged (for this or another account) -- never adopt
     try:
-        os.rename(DEFAULT_TOKEN_FILE, token_file)
+        os.rename(legacy, token_file)
     except OSError:
         pass
 # repo layout: <root>/core/commands.json ; HA vendored copy: alongside this file
@@ -669,6 +675,69 @@ def _save_token(token_file, vm, enrolled_at, account_hash=None):
 # ---------------------------------------------------------------------------
 # connect
 # ---------------------------------------------------------------------------
+# --- private values stay out of logs and error text ------------------------
+_PRIVATE_KEYS = (
+    "lat|lon|lng|latitude|longitude|vin|vehicle_?id|vehicle_?key|ccid|regid|registration_?id|sid|"
+    "session_?id|rmtoken|access_?token|refresh_?token|id_?token|token|authorization|password|pin|pauth|otp|"
+    "otpkey|xid|email|e_?mail|phone|user_?id|user_?name|login_?id|first_?name|last_?name|nick_?name|address|"
+    "device_?id|cookie")
+_PRIVATE_RES = [
+    # "lat": 12.3 / 'vin': 'X' (JSON or a Python dict in a log line, escaped or not)
+    (re.compile(r"""(\\?["'](?:%s)\\?["']\s*:\s*)(\\?"[^"]*"|\\?'[^']*'|[^\s,}\]"'{\[]+)""" % _PRIVATE_KEYS, re.I),
+     r"\1**"),
+    (re.compile(r"(session id\s+)\S+", re.I), r"\1**"),
+    (re.compile(r"(Bearer\s+)[\w.~+/=-]+", re.I), r"\1**"),
+    (re.compile(r"(/vehicles?/)[^/\s?'\"]{8,}", re.I), r"\1**"),
+    (re.compile(r"[\w.+-]+(?:@|%40)[\w-]+(?:\.[\w-]+)+"), "**"),
+    (re.compile(r"\b(?=[A-HJ-NPR-Z0-9]*\d)(?=[A-HJ-NPR-Z0-9]*[A-HJ-NPR-Z])[A-HJ-NPR-Z0-9]{17}\b"), "**"),
+]
+
+
+def scrub(text) -> str:
+    """``text`` without sign-in details, positions, VINs or email addresses."""
+    text = str(text)
+    for pattern, new in _PRIVATE_RES:
+        text = pattern.sub(new, text)
+    return text
+
+
+def scrub_error(text, job=None) -> str:
+    """An error's text for a log or a screen: a connection error can quote a
+    URL that holds the account's username."""
+    from urllib.parse import quote
+    text = str(text)
+    user = str((job or {}).get("username") or "")
+    if len(user) > 3:
+        for form in {user, quote(user), quote(user, safe="")}:
+            text = text.replace(form, "**")
+    for pattern, new in _PRIVATE_RES[-3:]:
+        text = pattern.sub(new, text)
+    return text
+
+
+class _LibraryLogFilter(logging.Filter):
+    """The Kia/Hyundai library logs whole responses: at debug level everywhere,
+    and at ERROR for India (the car's position on every update)."""
+
+    def filter(self, record):
+        try:
+            record.msg, record.args = scrub(record.getMessage()), ()
+        except Exception:  # noqa: BLE001
+            record.msg, record.args = "(message left out: it could not be checked)", ()
+        return True
+
+
+_LIBRARY_LOG_FILTER = _LibraryLogFilter()
+
+
+def _filter_library_logs() -> None:
+    """A filter on a parent logger isn't applied to its children, so each of
+    the library's module loggers gets it (again after a lazy import)."""
+    for name in list(logging.root.manager.loggerDict):
+        if name.split(".")[0] == "hyundai_kia_connect_api":
+            logging.getLogger(name).addFilter(_LIBRARY_LOG_FILTER)
+
+
 def _region_brand(job):
     region = REGION_INT.get(str(job.get("region", "USA")).upper())
     brand = BRAND_INT.get(str(job.get("brand", "KIA")).upper())
@@ -683,6 +752,7 @@ def make_manager(job, saved_token=None):
     """Build a VehicleManager without logging in (used by the HA OTP flow)."""
     try:
         from hyundai_kia_connect_api import VehicleManager
+        _filter_library_logs()
     except Exception as exc:
         raise ClientError(
             "hyundai_kia_connect_api is not installed."
@@ -804,6 +874,7 @@ def connect(job, token_file=None):
     _migrate_legacy_token(token_file, account_hash)
     try:
         from hyundai_kia_connect_api import VehicleManager
+        _filter_library_logs()
         from hyundai_kia_connect_api.Token import Token
     except Exception as exc:
         raise ClientError(
@@ -1119,6 +1190,7 @@ def start_push(job, on_status, on_connection=None):
         return None
     try:
         from hyundai_kia_connect_api import VehicleManager
+        _filter_library_logs()
         from hyundai_kia_connect_api.Token import Token
     except Exception:  # noqa: BLE001
         return None
@@ -1472,6 +1544,18 @@ def _check_canada_schedule(req, vehicle):
     if req.charging_enabled is None and req.off_peak_charge_only_enabled is None \
             and req.off_peak_start_time is None and req.off_peak_end_time is None:
         raise ClientError("set at least one charge-window option")
+    # The library fills what's left out from the car's last report, and sends an
+    # unknown as "off": changing only the times would switch scheduled charging
+    # off on a car that hasn't reported its schedule yet.
+    if req.charging_enabled is None and getattr(vehicle, "ev_schedule_charge_enabled", None) is None:
+        raise ClientError(
+            "the car hasn't reported whether scheduled charging is on: say whether "
+            "to turn it on or off as well (or refresh the car first)")
+    if (req.charging_enabled is not False and req.off_peak_charge_only_enabled is None
+            and getattr(vehicle, "ev_off_peak_charge_only_enabled", None) is None):
+        raise ClientError(
+            "the car hasn't reported whether it charges off-peak only: set "
+            "off_peak_charge_only_enabled as well (or refresh the car first)")
     for key in ("off_peak_start_time", "off_peak_end_time"):
         if getattr(req, key, None) is None and getattr(vehicle, f"ev_{key}", None) is None:
             raise ClientError(
@@ -1494,9 +1578,9 @@ def _geocode(address):
         with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310
             rows = _json.load(resp)
     except Exception as exc:  # noqa: BLE001
-        raise ClientError(f"geocoding failed for {address!r}: {exc}") from exc
+        raise ClientError(f"geocoding failed: {exc}") from exc
     if not rows:
-        raise ClientError(f"could not find a location for {address!r}")
+        raise ClientError("could not find a location for that address")
     row = rows[0]
     return float(row["lat"]), float(row["lon"]), row.get("display_name") or address
 

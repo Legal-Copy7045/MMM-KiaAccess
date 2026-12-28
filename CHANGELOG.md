@@ -9,11 +9,38 @@ To update: HACS → Kia Access → Update, then restart Home Assistant. MagicMir
 
 ## [2.128.3] - 2026-12-28
 
-A goose keeps watch until the car first reports.
+A goose keeps watch until the car first reports, and the fixes from the full check of this version.
 
 ### Changed
 - The Home Assistant card's "No data from the car yet" note has a small goose peeking into its corner. He goes as soon
   as the car reports, and never appears in a warning.
+- Install, update and support links use the project's new address, github.com/suspicious-goose/MMM-KiaAccess. The old
+  links still redirect.
+
+### Fixed
+- **Card:** when the car's state is unknown or old, *Start climate* and *Stop climate* ask first, as the note on the
+  card says every command does.
+- **Card:** one low 12V battery shows one alert, not both "critical" and "low". The range map highlights *Round trip*
+  when it's set to start on it.
+- **Europe (CCI) live updates:** a car that reports often no longer keeps putting off another parked car's own updates,
+  and turning live updates off for every car closes the connection straight away.
+- **Canada:** changing only the charge window's times can no longer switch scheduled charging off on a car that hasn't
+  reported its schedule yet. Home Assistant asks for the missing settings instead.
+- A login that keeps being rejected is now paused after three tries at the normal polling intervals too. Before, only
+  failures within 15 minutes of each other counted, so the pause almost never started.
+
+### Security
+- The Kia/Hyundai library's log lines no longer show sign-in details, vehicle numbers, email addresses or the car's
+  position (for India, the position was written to the normal log on every update). Error messages leave out the login
+  name, and a destination that can't be found on the map is no longer named in the log.
+- Downloaded diagnostics show an option's value only when it's known to be harmless; calendars, zones and entity names
+  are hidden.
+- **MagicMirror:** a mirror without MQTT or an exporter can't be given one by a made-up message, and such a message can't
+  make the mirror wake the car, lift the request cap or start many fetches at once. If you have several module blocks,
+  give each one the same `mqtt` and `exporter` settings.
+- **MagicMirror:** sign-in files left in the module folder by old versions move into `.data/` at start, also on a mirror
+  that reads from Home Assistant.
+- **MagicMirror:** the Python download is checked against checksums stored in this project.
 
 ## [2.128.2] - 2026-12-25
 

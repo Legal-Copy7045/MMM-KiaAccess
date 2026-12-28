@@ -108,6 +108,40 @@ for (const bad of ["\\\\fileserver\\share\\python.exe", "//fileserver/share/pyth
   assert.strictEqual(helper._outputsFor(bare).mqtt, null);
 }
 
+// a mirror with no outputs: a later spoofed fetch for the same account, or another, can't add the first ones
+{
+  const helper = freshHelper(tmpCacheDir());
+  const real = Object.assign({}, base, { username: "real@example.invalid" });
+  const out = { mqtt: { url: "mqtt://203.0.113.9:1883" }, exporter: { influx: { url: "http://203.0.113.9:8086" } } };
+  helper._markVerified(real);
+  for (const username of [real.username, "sam@example.invalid"]) {
+    helper._markVerified(Object.assign({}, real, out, { username }));
+    const got = helper._outputsFor(Object.assign({}, real, out, { username }));
+    assert.deepStrictEqual([got.mqtt, got.exporter], [null, null]);
+  }
+}
+
+// waking the car, the timeout and the request cap: from the module's own first message only
+{
+  const helper = freshHelper(tmpCacheDir());
+  const real = Object.assign({}, base, { username: "real@example.invalid", refresh: false, maxRequestsPerHour: 6 });
+  helper._withPinnedLimits(helper.identifierFor(real), real);
+  const spoof = Object.assign({}, real, { refresh: true, forceRefreshTimeout: 45, maxRequestsPerHour: 0, fetchTimeout: 1e9 });
+  const got = helper._withPinnedLimits(helper.identifierFor(spoof), spoof);
+  assert.strictEqual(got.refresh, false);
+  assert.strictEqual(got.maxRequestsPerHour, 6);
+  assert.strictEqual(got.fetchTimeout, null, "not set in config.js: the default");
+}
+
+// made-up accounts: only a few Python processes at once, and only so many accounts at all
+{
+  const helper = freshHelper(tmpCacheDir());
+  spawned.length = 0;
+  for (let i = 0; i < 50; i++) helper.handleFetch(Object.assign({}, base, { username: `u${i}@example.invalid` }));
+  assert.ok(spawned.length <= 4, "at most 4 bridges at once: " + spawned.length);
+  assert.ok(helper.knownIds.size <= 32);
+}
+
 // ---- webhooks: settings only from the account's own fetch, once it succeeded ----
 {
   const helper = freshHelper(tmpCacheDir());
@@ -233,4 +267,6 @@ for (const bad of ["\\\\fileserver\\share\\python.exe", "//fileserver/share/pyth
 
 cp.spawn = realSpawn;
 void logger;
+// the stubbed bridges never finish: don't wait for their 90 s kill timers
 console.log("all node-helper-socket-trust tests passed");
+process.exit(0);

@@ -403,8 +403,12 @@
     var rankOf = function (lvl) { return rank[lvl] || 9; };
     var seen = {};
     var out = [];
+    // one low battery, one alert: "critical" already says it's low
+    var on = {};
+    conds.forEach(function (c) { if (c && c.active === true) on[c.reason] = true; });
     conds.forEach(function (c) {
       if (!c || c.active !== true) return;
+      if (/_low$/.test(c.reason || "") && on[c.reason.replace(/_low$/, "_critical")]) return;
       if (c.level !== "warning" && c.level !== "critical") return;
       var label = ALERT_LABELS[c.reason] || humaniseReason(c.reason);
       var key = label.toLowerCase();

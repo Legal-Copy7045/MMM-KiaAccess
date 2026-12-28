@@ -760,8 +760,11 @@ class KiaAccessCoordinator(DataUpdateCoordinator):
 
         if latlon is None:
             msg = f"{address!r}: " + "; ".join(attempts)
+            # "geoapify: HTTP 403", without the service's reply, which can repeat the address
+            short = "; ".join(": ".join(a.split(": ")[:2]) for a in attempts)
             _LOGGER.warning(
-                "Kia Access: could not geocode %s -- not retrying it for 24 h", msg
+                "Kia Access: could not find a calendar or saved destination on the map (%s) -- not retrying "
+                "it for 24 h; the calendar status attribute names it", short or "no match"
             )
             self._cal_status.setdefault("geocode_errors", []).append(msg)
             await self._note_geo_miss(key, sig, "; ".join(attempts) or "no match")
@@ -1568,6 +1571,7 @@ class KiaAccessCoordinator(DataUpdateCoordinator):
                     if isinstance(fetch_err, kia_client.ClientError)
                     else f"{type(fetch_err).__name__}: {fetch_err}"
                 )
+                msg = kia_client.scrub_error(msg, job)
                 raise self._update_failed(msg) from fetch_err
 
             await self._emit_alerts()

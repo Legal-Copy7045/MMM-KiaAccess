@@ -42,6 +42,22 @@ const exporter = require("./exporter.js");
 // its static file server refuses paths with a dot-folder in them. (The old
 // cache/ folder is moved in once, at start.)
 const PRIVATE_DIR = path.join(__dirname, ".data");
+
+// More module blocks and simultaneous fetches than any real mirror has.
+const MAX_IDS = 32;
+const MAX_BRIDGES = 4;
+
+// Sign-in files from before 2.128.2 sit in the module folder, which MagicMirror
+// serves. kia_client.py moves its own account's when it runs; this covers the
+// rest (a mirror that now reads from Home Assistant never runs it).
+function moveOldSignInFiles(from, to) {
+  for (const name of fs.readdirSync(from)) {
+    if (!/^(token(-[0-9a-f]+)?|authstate-[0-9a-f]+)\.json$/.test(name)) continue;
+    const dest = path.join(to, name);
+    if (fs.existsSync(dest)) fs.unlinkSync(path.join(from, name));
+    else fs.renameSync(path.join(from, name), dest);
+  }
+}
 const CACHE_DIR = path.join(PRIVATE_DIR, "cache");
 const LEGACY_CACHE_DIR = path.join(__dirname, "cache");
 
@@ -199,6 +215,8 @@ module.exports = NodeHelper.create({
     // and used only for verified accounts (see _outputsFor()).
     this.trustedOutputs = {};
     this.verifiedAccounts = new Set();
+    this.trustedLimits = {}; // see _withPinnedLimits()
+    this.knownIds = new Set();
     // An instance field (defaulting to the real module-level CACHE_DIR)
     // rather than reading the module constant directly everywhere below --
     // lets a test point a helper instance at a throwaway temp directory
@@ -212,6 +230,11 @@ module.exports = NodeHelper.create({
       }
     } catch (e) {
       Log.warn("[MMM-KiaAccess] could not move cache/ into .data/: " + e.message);
+    }
+    try {
+      moveOldSignInFiles(__dirname, PRIVATE_DIR);
+    } catch (e) {
+      Log.warn("[MMM-KiaAccess] could not move old sign-in files into .data/: " + e.message);
     }
     try {
       fs.mkdirSync(this.cacheDir, { recursive: true, mode: 0o700 });
@@ -367,15 +390,22 @@ module.exports = NodeHelper.create({
   _pinOutputs(acctKey, config) {
     if (Object.prototype.hasOwnProperty.call(this.trustedOutputs, acctKey)) return;
     const mine = { mqtt: (config && config.mqtt) || null, exporter: (config && config.exporter) || null };
-    if (!mine.mqtt && !mine.exporter) return;
+    const none = !mine.mqtt && !mine.exporter;
+    // "none" is pinned too (like the webhook): otherwise a later spoofed fetch
+    // could give a mirror without a broker its first one.
+    if (!Object.prototype.hasOwnProperty.call(this.trustedOutputs, "*")) {
+      this.trustedOutputs["*"] = none ? null : mine;
+    }
     const first = this.trustedOutputs["*"];
-    if (first && JSON.stringify(first) !== JSON.stringify(mine)) {
-      Log.warn("[MMM-KiaAccess] ignoring a second account's MQTT/exporter settings; only the first one is used");
+    if (none || JSON.stringify(first) !== JSON.stringify(mine)) {
+      if (!none) {
+        Log.warn("[MMM-KiaAccess] ignoring MQTT/exporter settings that differ from the first account's " +
+          "(give every module block the same ones, then restart MagicMirror)");
+      }
       this.trustedOutputs[acctKey] = null;
       return;
     }
-    if (!first) this.trustedOutputs["*"] = mine;
-    this.trustedOutputs[acctKey] = this.trustedOutputs["*"];
+    this.trustedOutputs[acctKey] = first;
   },
 
   identifierFor(config) {
@@ -428,6 +458,18 @@ module.exports = NodeHelper.create({
       );
     }
     return current;
+  },
+
+  // Whether to wake the car, how long to wait and how much to keep come from
+  // each module block's first message, and the request cap from its account's:
+  // a later spoofed fetch can't wake the car over and over or lift the cap.
+  _withPinnedLimits(id, config) {
+    const pick = (keys) => keys.reduce((o, k) => Object.assign(o, { [k]: config[k] === undefined ? null : config[k] }), {});
+    const own = this._pinAccountValue(this.trustedLimits, "id|" + id,
+      pick(["refresh", "forceRefreshTimeout", "fetchTimeout", "historyDays"]), "refresh/timeout/history");
+    const cap = this._pinAccountValue(this.trustedLimits, "acct|" + this.acctKeyFor(config),
+      pick(["maxRequestsPerHour"]), "maxRequestsPerHour");
+    return Object.assign({}, config, own, cap);
   },
 
   // sha256 purely to get a fixed-length, filesystem-safe, non-cleartext name
@@ -595,6 +637,15 @@ module.exports = NodeHelper.create({
 
   handleFetch(config) {
     const id = this.identifierFor(config);
+    if (!this.knownIds.has(id)) {
+      // made-up names in spoofed messages must not grow this process's memory
+      if (this.knownIds.size >= MAX_IDS) {
+        Log.warn("[MMM-KiaAccess] ignoring a fetch: too many different accounts since MagicMirror started");
+        return;
+      }
+      this.knownIds.add(id);
+    }
+    config = this._withPinnedLimits(id, config);
     const s = this.st(id);
 
     // A vehicle removed from config.vehicles must be retired (MQTT
@@ -731,6 +782,12 @@ module.exports = NodeHelper.create({
         retryAfterMs
       });
     }
+    // each fetch is a Python process: a few at a time, whoever asks
+    if (Object.values(this.inFlight).filter(Boolean).length >= MAX_BRIDGES) {
+      return this._reportServe(id, config, rotating, {
+        stale: true, note: "waiting for the other cars' updates", retryAfterMs: 15 * 1000
+      });
+    }
     acct.reqTimes.push(now);
     this.inFlight[id] = true;
 
@@ -793,7 +850,7 @@ module.exports = NodeHelper.create({
       return this._reportFailure(id, config, rotating, `could not start ${pythonBin}: ${err.message}`);
     }
 
-    const killTimer = setTimeout(() => child.kill("SIGKILL"), (config.fetchTimeout || 90) * 1000);
+    const killTimer = setTimeout(() => child.kill("SIGKILL"), Math.min(600, Math.max(10, Number(config.fetchTimeout) || 90)) * 1000);
 
     // A spawn-level failure (bad executable, no exec permission, OS-level
     // error) fires BOTH "error" and a subsequent "close" -- two separate

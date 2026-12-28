@@ -688,7 +688,8 @@ for mode, want in (("off", (False, None)), ("time", (True, True)), ("target", (T
     assert (req.charging_enabled, req.off_peak_charge_only_enabled) == want, mode
     assert req.off_peak_start_time == _dt.time(22, 0) and req.off_peak_end_time == _dt.time(6, 0)
 (name, (_, req)), = _run_rec({"command": "schedule_charging_and_climate", "region": "Canada",
-                              "options": {"charging_enabled": True, "off_peak_start_time": "23:00",
+                              "options": {"charging_enabled": True, "off_peak_charge_only_enabled": True,
+                                          "off_peak_start_time": "23:00",
                                           "off_peak_end_time": "07:00"}})
 assert name == "schedule_charging_and_climate" and req.charging_enabled is True
 for opts in ({"first_departure_time": "07:30", "off_peak_start_time": "23:00", "off_peak_end_time": "07:00"},
@@ -705,6 +706,14 @@ try:
     raise AssertionError("an unknown charge window must be refused for Canada")
 except kia_client.ClientError as e:
     assert "off_peak_start_time" in str(e), e
+# only the times, for a car that hasn't reported its schedule: the library would send "off" for the rest
+for opts, word in (({}, "scheduled charging"), ({"charging_enabled": True}, "off-peak only")):
+    try:
+        _run_rec({"command": "schedule_charging_and_climate", "region": "CA", "options": {
+            "off_peak_start_time": "22:00", "off_peak_end_time": "06:00", **opts}})
+        raise AssertionError(f"an unknown schedule state must be refused for Canada: {opts}")
+    except kia_client.ClientError as e:
+        assert word in str(e), e
 # ...but a car that has reported its window only needs the change
 _orig_veh = _CmdVeh.__init__
 def _veh_with_window(self, *a, **k):

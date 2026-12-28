@@ -8,7 +8,7 @@ blueprint:
 
     Fires off the kia_access_alert event, so it needs the integration set up.
   domain: automation
-  source_url: https://github.com/Legal-Copy7045/MMM-KiaAccess/blob/main/blueprints/automation/kia_access/alert_to_phone.yaml
+  source_url: https://github.com/suspicious-goose/MMM-KiaAccess/blob/main/blueprints/automation/kia_access/alert_to_phone.yaml
   input:
     notify_service:
       name: Notify target

@@ -43,6 +43,28 @@ _REDACT = {
 }
 
 
+# Options that hold no private value. Everything else (calendars, zones, entity
+# names, addresses, keys, and any option added later) is shown only as set or
+# not, so a new option is private until it's listed here.
+_SAFE_OPTIONS = {
+    "alerts", "away_cost_grace_min", "away_price_per_kwh", "block_automated_climate",
+    "calendar_lookahead_hours", "capacity_kwh", "currency", "drive_time_interval_min",
+    "drive_time_max_routed", "drive_time_night_interval_min", "drive_time_provider", "enable_push",
+    "force_refresh_timeout", "geocode", "poll_car_directly", "price_per_kwh", "quiet_hours_end",
+    "quiet_hours_start", "quiet_while_driving", "range_factor", "range_reserve_pct", "refresh",
+    "routing_monthly_budget", "scan_interval", "stale_after_minutes", "wake_interval_min",
+}
+
+
+def _options(options) -> dict[str, Any]:
+    return {
+        key: async_redact_data(value, _REDACT) if key in _SAFE_OPTIONS and isinstance(value, (dict, list))
+        else value if key in _SAFE_OPTIONS
+        else "**REDACTED**" if value not in (None, "", [], {}) else value
+        for key, value in dict(options).items()
+    }
+
+
 def _parse(raw) -> Any:
     """ISO string -> aware UTC datetime, or None. The library's unset
     valid_until is datetime.min ("0001-01-01T00:00:00"): converting that
@@ -145,7 +167,7 @@ async def async_get_config_entry_diagnostics(
             # so downloading diagnostics to attach to a bug report (exactly
             # what HA's own UI invites a user to do) leaked them in plain
             # text into whatever's read that file.
-            "options": async_redact_data(dict(entry.options), _REDACT),
+            "options": _options(entry.options),
         },
         "meta": async_redact_data(_meta_without_vins(getattr(coordinator, "meta", {})), _REDACT),
         "last_action": getattr(coordinator, "last_action", None),

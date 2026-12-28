@@ -449,6 +449,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 # connection (other cars on the account still use it until then)
                 await poller.push.async_stop()
                 hass.data.get(_ACCOUNTS_KEY, {}).pop(poller.account_hash, None)
+            else:
+                await poller.push.async_stop_if_unwanted()
         if not hass.data.get(DOMAIN):
             for spec in COMMANDS:
                 hass.services.async_remove(DOMAIN, spec["key"])

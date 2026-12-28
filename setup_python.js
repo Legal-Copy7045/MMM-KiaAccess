@@ -31,6 +31,17 @@ const IS_WIN = process.platform === "win32";
 const MIN = [3, 13]; // hyundai_kia_connect_api >= 5.3.0 requires python_requires >= 3.13
 const PBS_RELEASE = process.env.MMM_KIA_PBS_RELEASE || "20260901";
 const PBS_PY = "3.13.15";
+// The archives of exactly that release, pinned here: the release's own
+// SHA256SUMS would match a replaced archive too. Update with PBS_PY / the
+// release above (from its SHA256SUMS, the *-install_only_stripped.tar.gz lines).
+const PBS_PINNED_RELEASE = "20260901";
+const PBS_SHA256 = {
+  "x86_64-unknown-linux-gnu": "8a689a077337bea6d1c4bc0b7df1d52fcaa28f5f67e50df8bf417c1e3f9d8874",
+  "x86_64-unknown-linux-musl": "6d26dd7e3adaf613565cc703e0096774154d761c65523d373e6a36bc478dd4d5",
+  "aarch64-unknown-linux-gnu": "01ce0ce9189feaead3298abf10d4efe998c55a489b3d5d38ca4f83dda7e7977e",
+  "aarch64-unknown-linux-musl": "40b7d31b0f50d9f500821b44ac8c0f253d94839b82cd07ed1c7e240787271bb2",
+  "armv7-unknown-linux-gnueabihf": "a1b2c8a9c65d5fac5b1c191271f4cced23763629a6f2901cdb5f6e17f2504b6a"
+};
 
 const venvPython = () =>
   IS_WIN ? path.join(VENV, "Scripts", "python.exe") : path.join(VENV, "bin", "python3");
@@ -207,8 +218,9 @@ async function fetchStandalone() {
   // because the HTTPS transfer itself succeeded.
   let expectedHash;
   try {
-    const sums = (await fetchBuffer(sumsUrl)).toString("utf8");
-    expectedHash = parseSha256Sums(sums, asset);
+    if (PBS_RELEASE === PBS_PINNED_RELEASE) expectedHash = PBS_SHA256[triple];
+    const sums = expectedHash ? "" : (await fetchBuffer(sumsUrl)).toString("utf8");
+    if (!expectedHash) expectedHash = parseSha256Sums(sums, asset);
   } catch (e) {
     console.log(`[MMM-KiaAccess] Could not fetch SHA256SUMS for verification: ${e.message}`);
     fs.rmSync(tmpDir, { recursive: true, force: true });
