@@ -1,4 +1,4 @@
-# The project standard this repository follows (github.com/Legal-Copy7045/project-standards).
+# The project standard this repository follows (github.com/suspicious-goose/project-standards).
 standard: 1.6.4
 profile: public            # public | private (only CodeQL upload and nothing else differs)
 weekly_slot: "Sun 02:47"   # STANDARD.md 1.6 (CodeQL Sun 04:47)
