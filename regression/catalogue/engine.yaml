@@ -2,6 +2,8 @@
 # The shared engine: core/*.js for the card and MagicMirror, with Python ports for Home Assistant.
 - feature: Vehicle data flattening and state model (doors, lock, charge, battery, units)
   match: ['^unit:js:test/(flatten|state)\.test\.js$', '^unit:py:test/(spec_check|dump_vehicle_test|region_map_test)\.py$']
+- feature: Library vehicle profile read only by commands, never by a poll, the sign-in or the live-update connection
+  match: ['^unit:py:test/(region_map|push)_test\.py$']
 - feature: Same results from the JavaScript and Python engines (contract fixtures)
   match: ['^unit:js:test/contract\.test\.js$', '^unit:py:test/contract_test\.py$']
 - feature: Alert conditions (low battery, doors, 12 V drain, tow/moved while parked, faults)
